@@ -1,0 +1,21 @@
+{
+  "name": "nachtwald",
+  "productName": "The Curse of Blackwood Forest",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "node server.js",
+    "desktop": "electron .",
+    "build:win": "electron-packager . BlackwoodForest --platform=win32 --arch=x64 --out=dist --overwrite --prune=true --app-version=0.2.0 --win32metadata.ProductName=\"The Curse of Blackwood Forest\""
+  },
+  "dependencies": {
+    "three": "^0.170.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-packager": "^17.1.2"
+  }
+}

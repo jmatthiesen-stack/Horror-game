@@ -1,0 +1,138 @@
+import * as THREE from 'three';
+
+// Deterministischer Zufall: alle Spieler bekommen dieselbe Welt.
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const VAN_Z = -8;   // Campingbus
+const CAB_X = 16;   // Hütte
+const CAB_Z = -22;
+
+export function buildWorld(root, chapter) {
+  const colliders = [];   // Hindernisse: { type:'rect', ... } oder { type:'circle', ... }
+  const items = [];       // Gegenstände zum Aufheben
+  const fixtures = [];    // Fest installierte Dinge: Tür, Versteck, Zündung
+  const rand = rng(chapter * 9973 + 17);
+
+  const mat = (color, rough = 0.95) =>
+    new THREE.MeshStandardMaterial({ color, roughness: rough, side: THREE.DoubleSide });
+
+  // Quader; mit solid=true auch Hindernis
+  function block(x, y, z, w, h, d, color, solid = true) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
+    mesh.position.set(x, y + h / 2, z);
+    root.add(mesh);
+    let collider = null;
+    if (solid) {
+      collider = { type: 'rect', minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 };
+      colliders.push(collider);
+    }
+    return { mesh, collider };
+  }
+
+  // Gegenstand, den man aufheben kann
+  function item(kind, x, y, z, w, h, d, color) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, 0.6));
+    mesh.position.set(x, y + h / 2, z);
+    root.add(mesh);
+    const it = { kind, x, y, z, h, mesh, taken: false };
+    items.push(it);
+    return it;
+  }
+
+  function fixture(kind, x, z, extra = {}) {
+    const f = { kind, x, z, ...extra };
+    fixtures.push(f);
+    return f;
+  }
+
+  // ---------- Boden ----------
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0x13200f, 1));
+  ground.rotation.x = -Math.PI / 2;
+  root.add(ground);
+
+  // ---------- Wald (fest pro Kapitel) ----------
+  const safe = [
+    { x: 0, z: VAN_Z, r: 9 },
+    { x: CAB_X, z: CAB_Z, r: 8 },
+    { x: 0, z: -2, r: 5 },
+  ];
+  const trunkMat = mat(0x2a1f16), leafMat = mat(0x0d1d12);
+  for (let i = 0; i < 420; i++) {
+    const x = (rand() - 0.5) * 170, z = (rand() - 0.5) * 170;
+    if (safe.some((s) => Math.hypot(x - s.x, z - s.z) < s.r)) continue;
+    const s = 0.8 + rand() * 0.9;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.26 * s, 5 * s, 6), trunkMat);
+    trunk.position.set(x, 2.5 * s, z);
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(1.6 * s, 4.5 * s, 7), leafMat);
+    crown.position.set(x, 5.6 * s, z);
+    root.add(trunk, crown);
+    colliders.push({ type: 'circle', x, z, r: 0.35 * s });
+  }
+
+  // ---------- Campingbus ----------
+  block(0, 0.3, VAN_Z, 2.2, 2.5, 5.2, 0xb9b3a4);                 // Karosserie
+  block(0, 2.8, VAN_Z + 0.6, 2.0, 0.3, 3.2, 0xa9a394, false);    // Dachaufbau
+  block(1.11, 1.4, VAN_Z + 1.2, 0.02, 0.7, 1.6, 0x1b2430, false); // Seitenfenster
+  for (const [wx, wz] of [[-1.0, -1.6], [1.0, -1.6], [-1.0, 1.9], [1.0, 1.9]]) {
+    block(wx, 0, VAN_Z + wz, 0.3, 0.4, 0.7, 0x0c0c0c, false);    // Räder
+  }
+  block(-1.7, 0, VAN_Z + 0.4, 0.6, 0.8, 0.6, 0x6b4a2e);          // Kiste neben dem Bus
+
+  // Gegenstände
+  item('bag', 1.9, 0, VAN_Z + 1.6, 0.9, 0.4, 0.55, 0x4a3b2e);     // Gepäck
+  item('battery', -1.9, 0, VAN_Z + 2.2, 0.12, 0.08, 0.16, 0xe8e8e8);
+  item('key', -1.7, 0.8, VAN_Z + 0.4, 0.2, 0.03, 0.08, 0xc9a13a);
+
+  // Feste Stellen
+  fixture('ignition', -1.5, VAN_Z - 1.2, { label: 'Motor starten' });
+  fixture('hide', 0.4, VAN_Z + 1.6, { label: 'im Van' });
+
+  // ---------- Hütte ----------
+  const wallCol = 0x4a3524;
+  block(CAB_X, 0, CAB_Z - 2.6, 6, 2.6, 0.3, wallCol);              // Rückwand
+  block(CAB_X - 3, 0, CAB_Z, 0.3, 2.6, 5, wallCol);                // links
+  block(CAB_X + 3, 0, CAB_Z, 0.3, 2.6, 5, wallCol);                // rechts
+  block(14.25, 0, CAB_Z + 2.5, 2.5, 2.6, 0.3, wallCol);            // Front links
+  block(17.625, 0, CAB_Z + 2.5, 2.75, 2.6, 0.3, wallCol);          // Front rechts
+  block(CAB_X, 2.6, CAB_Z, 6.6, 0.2, 5.6, 0x2b1e14, false);        // Dach
+
+  // Tür in der Lücke der Front
+  const doorBlock = block(15.875, 0, CAB_Z + 2.5, 0.75, 2.2, 0.12, 0x6b4a2e);
+  const door = {
+    mesh: doorBlock.mesh,
+    collider: doorBlock.collider,
+    locked: true,
+    open: false,
+    setOpen(o) {
+      door.open = o;
+      door.mesh.visible = !o;
+      const i = colliders.indexOf(door.collider);
+      if (o && i >= 0) colliders.splice(i, 1);
+      if (!o && i < 0) colliders.push(door.collider);
+    },
+  };
+  fixture('door', 15.875, CAB_Z + 2.5);
+
+  // Möbel
+  block(17.5, 0, CAB_Z - 1.6 - 0.8, 1.6, 2.1, 0.8, 0x5a3f2a);     // Schrank
+  block(14.4, 0, CAB_Z - 0.6, 2.0, 0.5, 1.0, 0x33281e);            // Liege
+  fixture('hide', 17.5, CAB_Z + 0.8, { label: 'im Schrank' });
+
+  return {
+    colliders,
+    items,
+    fixtures,
+    door,
+    spawn: { x: 2.6, z: -4, yaw: 0 },
+    enemySpawn: { x: -26, z: -30 },
+    enemyHome: { x: 0, z: -14 },
+  };
+}

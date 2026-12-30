@@ -1,0 +1,65 @@
+// Desktop-Hülle für Windows: startet den Spielserver lokal und öffnet das Spiel in einem Fenster.
+const { app, BrowserWindow, Menu, session, ipcMain } = require('electron');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+const PORT = 8787;
+process.env.PORT = String(PORT);
+
+let win = null;
+
+async function startServer() {
+  // server.js startet beim Import selbst den HTTP- und WebSocket-Server
+  const serverFile = path.join(__dirname, '..', 'server.js');
+  await import(pathToFileURL(serverFile).href);
+}
+
+function loadGame(attempt = 0) {
+  win.loadURL(`http://localhost:${PORT}/`).catch(() => {
+    if (attempt < 20) setTimeout(() => loadGame(attempt + 1), 250);
+  });
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1280,
+    height: 720,
+    minWidth: 960,
+    minHeight: 540,
+    title: 'The Curse of Blackwood Forest',
+    backgroundColor: '#05070a',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  Menu.setApplicationMenu(null);
+  loadGame();
+}
+
+// Nur eine Instanz gleichzeitig (Port ist fest)
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+    }
+  });
+
+  ipcMain.on('quit', () => app.quit());
+
+  app.whenReady().then(async () => {
+    // Mikrofon und Mausfang im Spiel erlauben
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+      callback(['media', 'pointerLock', 'fullscreen'].includes(permission));
+    });
+    await startServer();
+    createWindow();
+  });
+
+  app.on('window-all-closed', () => app.quit());
+}

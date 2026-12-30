@@ -1,0 +1,146 @@
+import * as THREE from 'three';
+import { pushOut } from './player.js';
+
+const HEAR_RANGE = 22;   // Hörweite in Metern bei Lautstärke 1
+const SEE_RANGE = 7;     // Sichtweite aus der Nähe (nicht geduckt)
+const FLASH_RANGE = 22;  // Im Lichtkegel der Taschenlampe wird man auch aus der Ferne gesehen
+const CATCH_RANGE = 1.3; // Abstand, ab dem man gefunden wird
+
+// Der Gegner läuft auf dem Host-Rechner. Andere Spieler bekommen nur seine Position.
+export class Stalker {
+  constructor(parent, x, z, home) {
+    this.group = new THREE.Group();
+    const dark = new THREE.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 1 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.6, 8), dark);
+    body.position.y = 0.85;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), dark);
+    head.position.y = 1.8;
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+    for (const ex of [-0.07, 0.07]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), eyeMat);
+      eye.position.set(ex, 0.02, 0.16);
+      head.add(eye);
+    }
+    this.group.add(body, head);
+    parent.add(this.group);
+
+    this.x = x;
+    this.z = z;
+    this.yaw = 0;
+    this.home = home;
+    this.state = 'wander';   // wander | investigate | hunt
+    this.goal = null;
+    this.lastSeen = null;
+    this.lostT = 0;
+    this.wanderGoal = null;
+    this.wanderT = 0;
+    this.pickWander();
+    this.sync();
+  }
+
+  pickWander() {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.random() * 28;
+    this.wanderGoal = { x: this.home.x + Math.cos(a) * r, z: this.home.z + Math.sin(a) * r };
+    this.wanderT = 4 + Math.random() * 6;
+  }
+
+  sync() {
+    this.group.position.set(this.x, 0, this.z);
+    this.group.rotation.y = this.yaw;
+  }
+
+  // humans: [{ id, x, z, hidden, crouch, noise, flashOn, fx, fz }]
+  // Rückgabe: IDs der Spieler, die in diesem Frame gefunden wurden
+  update(dt, humans, colliders) {
+    const caught = [];
+    let seen = null, seenD = Infinity, heard = null;
+
+    for (const h of humans) {
+      const dx = h.x - this.x, dz = h.z - this.z;
+      const d = Math.hypot(dx, dz);
+      if (!h.hidden && d < CATCH_RANGE) caught.push(h.id);
+      if (h.hidden || d < 0.01) continue;
+
+      // Richtung vom Spieler zum Gegner
+      const toMeX = -dx / d, toMeZ = -dz / d;
+      let spotted = d < SEE_RANGE && !h.crouch;
+      if (!spotted && h.flashOn && d < FLASH_RANGE && toMeX * h.fx + toMeZ * h.fz > 0.985) {
+        spotted = true; // im Lichtkegel
+      }
+      if (spotted) {
+        if (d < seenD) { seen = h; seenD = d; }
+      } else if (h.noise > 0 && d < h.noise * HEAR_RANGE && !heard) {
+        heard = h;
+      }
+    }
+
+    // Zustandswechsel
+    if (seen) {
+      this.state = 'hunt';
+      this.lastSeen = { x: seen.x, z: seen.z };
+      this.lostT = 0;
+    } else if (this.state === 'hunt') {
+      this.lostT += dt;
+      if (this.lostT > 4) {
+        this.state = 'investigate';
+        this.goal = this.lastSeen;
+      }
+    }
+    if (heard && this.state !== 'hunt') {
+      this.state = 'investigate';
+      this.goal = { x: heard.x, z: heard.z };
+    }
+
+    // Bewegung
+    let goal = null, speed = 1.0;
+    if (this.state === 'hunt') {
+      goal = this.lastSeen;
+      speed = 3.4;
+    } else if (this.state === 'investigate') {
+      goal = this.goal;
+      speed = 2.0;
+      if (!goal || Math.hypot(goal.x - this.x, goal.z - this.z) < 1.2) {
+        this.state = 'wander';
+        this.pickWander();
+      }
+    } else {
+      goal = this.wanderGoal;
+      speed = 1.0;
+      this.wanderT -= dt;
+      if (this.wanderT <= 0 || Math.hypot(goal.x - this.x, goal.z - this.z) < 1) {
+        this.pickWander();
+        goal = this.wanderGoal;
+      }
+    }
+
+    if (goal) {
+      const dx = goal.x - this.x, dz = goal.z - this.z, d = Math.hypot(dx, dz);
+      if (d > 0.05) {
+        const step = Math.min(d, speed * dt);
+        this.x += (dx / d) * step;
+        this.z += (dz / d) * step;
+        this.yaw = Math.atan2(dx, dz);
+      }
+    }
+
+    const p = { x: this.x, z: this.z };
+    pushOut(p, colliders, 0.35);
+    this.x = p.x;
+    this.z = p.z;
+    this.sync();
+    return caught;
+  }
+
+  snapshot() {
+    return { x: this.x, z: this.z, yaw: this.yaw, state: this.state };
+  }
+
+  applySnapshot(d) {
+    this.x = d.x;
+    this.z = d.z;
+    this.yaw = d.yaw;
+    this.state = d.state;
+    this.sync();
+  }
+}

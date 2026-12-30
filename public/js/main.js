@@ -1,0 +1,742 @@
+import * as THREE from 'three';
+import { CHAPTERS, isUnlocked, completeChapter } from './chapters.js';
+import { buildWorld } from './world.js';
+import { Player } from './player.js';
+import { Stalker } from './enemy.js';
+import { Mic } from './mic.js';
+import { Net } from './net.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('game');
+const mic = new Mic();
+
+const SCREENS = ['menu', 'chapterSel', 'multi', 'lobby', 'settings', 'credits', 'intro'];
+const input = { forward: false, back: false, left: false, right: false, sprint: false, voice: false };
+const KEYMAP = {
+  KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back',
+  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+  ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyV: 'voice',
+};
+
+// Einstellungen (im Browser gespeichert)
+const SETTINGS_KEY = 'bw.settings';
+function loadSettings() {
+  try {
+    return { sens: 1, subs: true, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
+  } catch {
+    return { sens: 1, subs: true };
+  }
+}
+const settings = loadSettings();
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    /* egal */
+  }
+}
+
+// Text der Zwischensequenz von Kapitel 1 (Die Fahrt)
+const INTRO_LINES = [
+  'Die Straße ist leer. Lukas fährt, die Musik ist aus.',
+  'Der Wald wird dichter. Jonas sieht aus dem Fenster.',
+  'Plötzlich steht ein Reh im Scheinwerferlicht.',
+  'Ein dumpfer Schlag. Dann Stille.',
+  'Lukas sagt: „Wir fahren weiter.“ Jonas sieht nicht zurück.',
+];
+
+let renderer, scene, camera, root, player;
+let net = null;          // Serververbindung; null = alleine spielen
+let lobby = null;        // letzter bekannter Lobby-Stand
+let selectedChapter = 1;
+let introIndex = 0;
+
+const game = {
+  active: false,
+  paused: false,
+  chapter: 2,
+  world: null,
+  enemy: null,
+  target: null,           // gerade anvisierbares Objekt
+  remotes: new Map(),     // id -> { group, target, yaw, data }
+  stateTimer: 0,
+  enemyTimer: 0,
+  pendingCaught: [],
+  elapsed: 0,
+  subtitleT: 0,
+  messages: [],           // Handy-Nachrichten (kommen mit der Story)
+};
+
+const myId = () => (net && net.id) || 'solo';
+const isHost = () => !net || net.isHost;
+const setMsg = (id, text) => { $(id).textContent = text; };
+const readName = () => ($('name').value.trim() || 'Spieler').slice(0, 16);
+
+// =====================================================================
+// Aufbau
+// =====================================================================
+function initThree() {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x05070a);
+  scene.fog = new THREE.Fog(0x05070a, 8, 50);
+
+  camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 200);
+  scene.add(camera); // Kamera muss im Szenegraph sein, damit die Taschenlampe an ihr hängt
+
+  scene.add(new THREE.HemisphereLight(0x3d4f70, 0x0b0b08, 0.6));
+  const moon = new THREE.DirectionalLight(0x8aa0c8, 0.5);
+  moon.position.set(-30, 60, 20);
+  scene.add(moon);
+
+  root = new THREE.Group();
+  scene.add(root);
+  player = new Player(camera);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+  });
+}
+
+function initUI() {
+  const q = new URLSearchParams(location.search).get('lobby');
+  if (q) {
+    $('code').value = q.toUpperCase().slice(0, 5);
+    showScreen('multi');
+  }
+
+  // ----- Hauptmenü -----
+  $('btnNew').onclick = () => openChapterSelect();
+  $('btnMulti').onclick = () => { setMsg('multiMsg', ''); showScreen('multi'); };
+  $('btnSettings').onclick = () => openSettings();
+  $('btnCredits').onclick = () => showScreen('credits');
+  $('btnExit').onclick = () => {
+    if (window.desktop) window.desktop.quit();
+    else setMsg('menuMsg', 'Schließe einfach den Browser-Tab, um das Spiel zu beenden.');
+  };
+
+  // ----- Kapitelauswahl (alleine) -----
+  $('btnChapterStart').onclick = () => {
+    if (!canPlay(selectedChapter, 'chapterMsg')) return;
+    net = null;
+    startChapter(selectedChapter);
+  };
+  $('btnBackChapters').onclick = () => showMenu();
+
+  // ----- Mehrspieler -----
+  $('btnCreate').onclick = async () => {
+    try {
+      const n = await connectNet(readName());
+      n.send({ t: 'create', name: readName(), chapter: 1 });
+    } catch (e) {
+      setMsg('multiMsg', e.message);
+    }
+  };
+  $('btnJoin').onclick = async () => {
+    const code = $('code').value.trim().toUpperCase();
+    if (!code) return setMsg('multiMsg', 'Bitte einen Lobby-Code eingeben.');
+    try {
+      const n = await connectNet(readName());
+      n.send({ t: 'join', code, name: readName() });
+    } catch (e) {
+      setMsg('multiMsg', e.message);
+    }
+  };
+  $('btnBackMulti').onclick = () => showMenu();
+
+  // ----- Lobby -----
+  $('btnStart').onclick = () => {
+    if (net && net.isHost) net.send({ t: 'start' });
+  };
+  $('btnLeave').onclick = () => {
+    if (net) net.close();
+    net = null;
+    lobby = null;
+    showMenu('Lobby verlassen.');
+  };
+
+  // ----- Einstellungen -----
+  $('sens').oninput = () => {
+    settings.sens = Number($('sens').value);
+    $('sensVal').textContent = settings.sens.toFixed(1);
+    saveSettings();
+  };
+  $('server').onchange = () => {
+    settings.server = $('server').value.trim();
+    saveSettings();
+  };
+  $('subs').onchange = () => {
+    settings.subs = $('subs').checked;
+    saveSettings();
+    if (!settings.subs) $('subtitle').textContent = '';
+  };
+  $('btnMic').onclick = async () => {
+    const ok = await mic.enable();
+    setMsg('micMsg', ok
+      ? 'Mikrofon aktiv. Sprich leise, dann hört dich der Wald nicht.'
+      : `Kein Mikrofon (${mic.error}). Halte V zum Sprechen.`);
+  };
+  $('btnBackSettings').onclick = () => showMenu();
+  $('btnBackCredits').onclick = () => showMenu();
+
+  // ----- Zwischensequenz -----
+  $('intro').addEventListener('click', advanceIntro);
+
+  // ----- Pause / Spiel -----
+  $('btnResume').onclick = () => canvas.requestPointerLock();
+  $('btnQuit').onclick = () => {
+    exitGame(false);
+    showMenu();
+  };
+  canvas.addEventListener('click', () => {
+    if (game.active && !document.pointerLockElement) canvas.requestPointerLock();
+  });
+
+  // Tastatur im Spiel
+  document.addEventListener('keydown', (e) => {
+    if (isIntroVisible()) {
+      if (['Enter', 'Space', 'KeyE'].includes(e.code) && !e.repeat) advanceIntro();
+      return;
+    }
+    if (!game.active || game.paused) return;
+    if (KEYMAP[e.code]) input[KEYMAP[e.code]] = true;
+    if (e.repeat) return;
+    switch (e.code) {
+      case 'KeyE': interact(); break;
+      case 'KeyF':
+        if (!player.hidden && !player.phoneOpen && player.battery > 0) player.flashOn = !player.flashOn;
+        break;
+      case 'KeyQ':
+        player.phoneOpen = !player.phoneOpen;
+        refreshPhone();
+        break;
+      case 'KeyC':
+        if (!player.hidden) player.crouch = !player.crouch;
+        break;
+      case 'KeyR': reloadBattery(); break;
+      case 'KeyG': dropBag(); break;
+    }
+  });
+  document.addEventListener('keyup', (e) => {
+    if (KEYMAP[e.code]) input[KEYMAP[e.code]] = false;
+  });
+  window.addEventListener('blur', () => { for (const k in input) input[k] = false; });
+
+  // Maus (mit Empfindlichkeit aus den Einstellungen)
+  document.addEventListener('mousemove', (e) => {
+    if (document.pointerLockElement === canvas) {
+      player.look(e.movementX * settings.sens, e.movementY * settings.sens);
+    }
+  });
+
+  // Pause, sobald der Mauszeiger frei wird (Escape)
+  document.addEventListener('pointerlockchange', () => {
+    const locked = document.pointerLockElement === canvas;
+    if (locked) {
+      game.paused = false;
+      $('pause').classList.add('hidden');
+    } else if (game.active) {
+      game.paused = true;
+      for (const k in input) input[k] = false;
+      $('pauseTitle').textContent = 'Pause';
+      $('pause').classList.remove('hidden');
+    }
+  });
+}
+
+// =====================================================================
+// Bildschirme und Menüs
+// =====================================================================
+function showScreen(name) {
+  for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
+  $('hud').classList.toggle('hidden', name !== 'game');
+  canvas.classList.toggle('hidden', name !== 'game');
+}
+
+function showMenu(msg = '') {
+  showScreen('menu');
+  setMsg('menuMsg', msg);
+}
+
+function isIntroVisible() {
+  return !$('intro').classList.contains('hidden');
+}
+
+function renderChapters(container, selected, onPick) {
+  container.innerHTML = '';
+  for (const c of CHAPTERS) {
+    const b = document.createElement('button');
+    b.className = 'chapter-btn' + (c.id === selected ? ' sel' : '') + (isUnlocked(c.id) ? '' : ' locked');
+    const tag = c.playable ? '' : ' <i>(folgt)</i>';
+    b.innerHTML = `<small>Kapitel ${c.id}</small>${c.title}${tag}`;
+    b.addEventListener('click', () => onPick(c.id));
+    container.appendChild(b);
+  }
+}
+
+function openChapterSelect() {
+  showScreen('chapterSel');
+  setMsg('chapterMsg', '');
+  refreshChapterSelect();
+}
+
+function refreshChapterSelect() {
+  renderChapters($('chapterGrid'), selectedChapter, (id) => {
+    if (!isUnlocked(id)) return setMsg('chapterMsg', 'Noch gesperrt. Schließe zuerst das vorherige Kapitel ab.');
+    selectedChapter = id;
+    setMsg('chapterMsg', '');
+    refreshChapterSelect();
+  });
+  $('chapterDesc').textContent = CHAPTERS[selectedChapter - 1].desc;
+}
+
+function openSettings() {
+  showScreen('settings');
+  $('sens').value = settings.sens;
+  $('sensVal').textContent = settings.sens.toFixed(1);
+  $('subs').checked = settings.subs;
+  $('server').value = settings.server || '';
+  setMsg('micMsg', '');
+}
+
+function refreshLobbyChapters() {
+  if (!lobby) return;
+  renderChapters($('lobbyChapters'), lobby.chapter, (id) => {
+    if (!net || !net.isHost) return setMsg('lobbyMsg', 'Nur der Host wählt das Kapitel.');
+    if (!isUnlocked(id)) return setMsg('lobbyMsg', 'Dieses Kapitel ist noch gesperrt.');
+    net.send({ t: 'chapter', chapter: id });
+  });
+}
+
+function renderLobby() {
+  if (!lobby || !net) return;
+  $('lobbyCode').textContent = lobby.code;
+  $('gameLink').textContent = `${location.origin}/?lobby=${lobby.code}`;
+  const ul = $('playerList');
+  ul.innerHTML = '';
+  for (const p of lobby.players) {
+    const li = document.createElement('li');
+    li.textContent = p.name + (p.id === lobby.hostId ? ' (Host)' : '') + (p.id === net.id ? ' – du' : '');
+    ul.appendChild(li);
+  }
+  $('btnStart').classList.toggle('hidden', !net.isHost);
+  refreshLobbyChapters();
+}
+
+function canPlay(ch, msgId) {
+  const c = CHAPTERS[ch - 1];
+  if (!isUnlocked(ch)) {
+    setMsg(msgId, 'Noch gesperrt. Schließe zuerst das vorherige Kapitel ab.');
+    return false;
+  }
+  if (!c.playable) {
+    setMsg(msgId, `${c.title} ist noch nicht verfügbar.`);
+    return false;
+  }
+  return true;
+}
+
+// =====================================================================
+// Netzwerk
+// =====================================================================
+function connectNet() {
+  if (net && net.ws) return Promise.resolve(net);
+  const n = new Net({
+    onLobby,
+    onStart,
+    onEnd,
+    onState,
+    onEnemy,
+    onLeft,
+    onError: (m) => setMsg(lobby ? 'lobbyMsg' : 'multiMsg', m),
+    onClose: () => {
+      net = null;
+      lobby = null;
+      if (game.active) exitGame(false);
+      showMenu('Verbindung zum Server verloren.');
+    },
+  });
+  return n.connect(settings.server || '').then(() => {
+    net = n;
+    return n;
+  });
+}
+
+function onLobby(l) {
+  lobby = l;
+  if (game.active) return;
+  showScreen('lobby');
+  renderLobby();
+}
+
+function onStart(chapter) {
+  if (!CHAPTERS[chapter - 1]?.playable) return setMsg('lobbyMsg', 'Dieses Kapitel ist noch nicht verfügbar.');
+  startChapter(chapter);
+}
+
+function onEnd() {
+  completeChapter(game.chapter);
+  const keep = !!net;
+  exitGame(keep);
+  if (keep) {
+    showScreen('lobby');
+    renderLobby();
+    setMsg('lobbyMsg', 'Kapitel abgeschlossen. Das nächste Kapitel ist freigeschaltet.');
+  } else {
+    showMenu('Kapitel abgeschlossen. Das nächste Kapitel ist freigeschaltet.');
+  }
+}
+
+function getRemote(id) {
+  let r = game.remotes.get(id);
+  if (!r) {
+    const group = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.26, 0.9, 4, 8),
+      new THREE.MeshStandardMaterial({ color: 0x6d7f93, roughness: 1 }),
+    );
+    body.position.y = 0.95;
+    group.add(body);
+    root.add(group);
+    r = { group, target: new THREE.Vector3(), yaw: 0, data: null };
+    game.remotes.set(id, r);
+  }
+  return r;
+}
+
+function onState(id, data) {
+  if (!game.active) return;
+  const r = getRemote(id);
+  r.target.set(data.x, 0, data.z);
+  r.yaw = data.yaw;
+  r.data = data;
+}
+
+function onEnemy(data) {
+  if (!game.active || isHost()) return;
+  game.enemy.applySnapshot(data);
+  if (data.caught && data.caught.includes(myId())) onCaught();
+}
+
+function onLeft(id) {
+  const r = game.remotes.get(id);
+  if (r) {
+    root.remove(r.group);
+    game.remotes.delete(id);
+  }
+}
+
+function remoteHumans() {
+  const list = [];
+  for (const [id, r] of game.remotes) if (r.data) list.push({ id, ...r.data });
+  return list;
+}
+
+function myStateData() {
+  const f = player.fwd();
+  return {
+    x: player.pos.x, z: player.pos.z, yaw: player.yaw,
+    crouch: player.crouch, hidden: player.hidden, noise: player.noise,
+    flashOn: player.flashOn, fx: f.x, fz: f.z,
+  };
+}
+
+// =====================================================================
+// Kapitel
+// =====================================================================
+// Kapitel 1 ist eine Zwischensequenz, danach beginnt Kapitel 2 als Spielwelt.
+function startChapter(ch) {
+  if (ch === 1) return startIntro();
+  startGame(ch);
+}
+
+function startIntro() {
+  introIndex = 0;
+  showScreen('intro');
+  renderIntro();
+}
+
+function renderIntro() {
+  $('introText').textContent = INTRO_LINES[introIndex];
+  $('introNext').textContent = introIndex < INTRO_LINES.length - 1 ? 'Weiter · Klick oder Leertaste' : 'Weiter in den Wald · Klick oder Leertaste';
+}
+
+function advanceIntro() {
+  if (!isIntroVisible()) return;
+  introIndex++;
+  if (introIndex >= INTRO_LINES.length) {
+    completeChapter(1);
+    startGame(2);
+    return;
+  }
+  renderIntro();
+}
+
+function startGame(chapter) {
+  game.chapter = chapter;
+  game.active = true;
+  game.paused = true; // Start mit Pause-Fenster ("Bereit?"), Klick startet
+  game.elapsed = 0;
+  game.messages = [];
+  game.remotes.clear();
+  game.pendingCaught = [];
+  game.target = null;
+  game.stateTimer = 0;
+  game.enemyTimer = 0;
+  root.clear();
+
+  game.world = buildWorld(root, chapter);
+  game.enemy = new Stalker(root, game.world.enemySpawn.x, game.world.enemySpawn.z, game.world.enemyHome);
+  player.reset(game.world.spawn);
+
+  showScreen('game');
+  $('pauseTitle').textContent = 'Bereit?';
+  $('pause').classList.remove('hidden');
+  say('Ihr seid angekommen. Der Campingbus steht am Waldrand.', 6);
+}
+
+function exitGame(keepNet) {
+  game.active = false;
+  game.paused = false;
+  for (const k in input) input[k] = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  root.clear();
+  game.remotes.clear();
+  game.world = null;
+  game.enemy = null;
+  $('pause').classList.add('hidden');
+  $('phone').classList.add('hidden');
+  player.phoneOpen = false;
+  if (!keepNet && net) {
+    const n = net;
+    net = null;
+    lobby = null;
+    n.close();
+  }
+}
+
+function say(text, secs = 3.5) {
+  if (!settings.subs) return;
+  $('subtitle').textContent = text;
+  game.subtitleT = secs;
+}
+
+function onCaught() {
+  if (player.invuln > 0) return;
+  player.respawn(game.world.spawn);
+  say('Er hat dich gefunden. Du wachst beim Campingbus wieder auf.', 4.5);
+}
+
+function findTarget() {
+  const w = game.world;
+  if (!w || player.phoneOpen) return null;
+  const f = player.fwd();
+  const list = player.hidden
+    ? w.fixtures.filter((x) => x.kind === 'hide')
+    : [...w.fixtures, ...w.items.filter((x) => !x.taken)];
+  let best = null, bestD = 2.2;
+  for (const c of list) {
+    const dx = c.x - player.pos.x, dz = c.z - player.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d > bestD) continue;
+    // Muss ungefähr vor dir liegen (außer man steht direkt davor)
+    if (d > 0.9 && (dx * f.x + dz * f.z) / d < 0.3) continue;
+    best = c;
+    bestD = d;
+  }
+  return best;
+}
+
+function labelFor(t) {
+  switch (t.kind) {
+    case 'bag': return 'Gepäck aufnehmen';
+    case 'battery': return 'Batterie aufnehmen';
+    case 'key': return 'Schlüssel aufnehmen';
+    case 'door':
+      if (game.world.door.locked) return player.hasKey ? 'Tür aufschließen' : 'Tür (verschlossen)';
+      return game.world.door.open ? 'Tür schließen' : 'Tür öffnen';
+    case 'hide':
+      return player.hidden ? 'Aus dem Versteck kommen' : `Verstecken (${t.label})`;
+    case 'ignition': return t.label;
+    default: return '';
+  }
+}
+
+function interact() {
+  const t = game.target;
+  if (!t) return;
+  switch (t.kind) {
+    case 'bag':
+      t.taken = true;
+      t.mesh.visible = false;
+      player.carryingBag = true;
+      return say('Du nimmst das Gepäck. Es macht dich langsamer und lauter.');
+    case 'battery':
+      t.taken = true;
+      t.mesh.visible = false;
+      player.spareBatteries++;
+      return say('Ersatzbatterie. [R] lädt die Taschenlampe nach.');
+    case 'key':
+      t.taken = true;
+      t.mesh.visible = false;
+      player.hasKey = true;
+      return say('Ein Schlüssel. Vielleicht für die Hütte.');
+    case 'door': {
+      const door = game.world.door;
+      if (door.locked) {
+        if (!player.hasKey) return say('Abgeschlossen.');
+        door.locked = false;
+        say('Du schließt auf.');
+      }
+      door.setOpen(!door.open);
+      return;
+    }
+    case 'hide':
+      if (player.hidden) {
+        player.unhide();
+        return say('Du kommst aus dem Versteck.');
+      }
+      player.hideAt(t);
+      return say('Du duckst dich und hältst den Atem.');
+    case 'ignition':
+      if (net && !net.isHost) return say('Nur der Host kann den Wagen starten.');
+      if (net) net.send({ t: 'end' });
+      else onEnd();
+      return;
+  }
+}
+
+function dropBag() {
+  if (!player.carryingBag) return;
+  const bag = game.world.items.find((i) => i.kind === 'bag');
+  const f = player.fwd();
+  bag.x = player.pos.x + f.x * 0.9;
+  bag.z = player.pos.z + f.z * 0.9;
+  bag.mesh.position.set(bag.x, bag.y + bag.h / 2, bag.z);
+  bag.mesh.visible = true;
+  bag.taken = false;
+  player.carryingBag = false;
+  say('Du stellst das Gepäck ab.');
+}
+
+function reloadBattery() {
+  if (player.spareBatteries <= 0) return say('Keine Ersatzbatterie.');
+  if (player.battery >= 0.95) return say('Die Taschenlampe ist voll.');
+  player.spareBatteries--;
+  player.battery = 1;
+  say('Taschenlampe neu geladen.');
+}
+
+function refreshPhone() {
+  $('phone').classList.toggle('hidden', !player.phoneOpen);
+  if (!player.phoneOpen) return;
+  const minutes = Math.floor(23 * 60 + 14 + game.elapsed / 60) % (24 * 60);
+  const hh = String(Math.floor(minutes / 60)).padStart(2, '0');
+  const mm = String(minutes % 60).padStart(2, '0');
+  $('phoneClock').textContent = `${hh}:${mm}`;
+  $('phoneBattery').textContent = `Akku ${Math.round(player.phoneBattery * 100)} % · kein Netz`;
+  const ul = $('phoneMsgs');
+  ul.innerHTML = '';
+  if (game.messages.length === 0) {
+    const li = document.createElement('li');
+    li.textContent = 'Keine Nachrichten';
+    ul.appendChild(li);
+  } else {
+    for (const m of game.messages) {
+      const li = document.createElement('li');
+      li.textContent = m;
+      ul.appendChild(li);
+    }
+  }
+}
+
+function updateHud(micLevel) {
+  $('micBar').style.width = `${micLevel * 100}%`;
+  $('noiseBar').style.width = `${player.noise * 100}%`;
+  $('batBar').style.width = `${player.battery * 100}%`;
+  $('batText').textContent = `(${player.spareBatteries} Ersatz)`;
+  $('invText').textContent = `Gepäck: ${player.carryingBag ? 'in der Hand' : '–'} · Schlüssel: ${player.hasKey ? 'ja' : '–'}`;
+
+  const status = [];
+  if (player.hidden) status.push('Du bist versteckt.');
+  if (game.enemy.state === 'hunt') status.push('Es hat dich gesehen!');
+  else if (game.enemy.state === 'investigate') status.push('Da war ein Geräusch…');
+  $('statusText').textContent = status.join(' ');
+  $('vignette').style.opacity = game.enemy.state === 'hunt' ? 0.8 : 0;
+
+  const t = game.target;
+  $('prompt').textContent = t ? `[E] ${labelFor(t)}` : '';
+}
+
+// Eine Simulationsrunde
+function tick(dt) {
+  game.elapsed += dt;
+  const micLevel = mic.update();
+
+  player.update(dt, input, game.world.colliders, micLevel);
+  player.updateLight(dt);
+  player.applyCamera(camera);
+  game.target = findTarget();
+
+  // Gegner: nur der Host rechnet die KI
+  const id = myId();
+  if (isHost()) {
+    const humans = [{ id, ...myStateData() }, ...remoteHumans()];
+    const caught = game.enemy.update(dt, humans, game.world.colliders);
+    if (caught.length) game.pendingCaught.push(...caught);
+    if (caught.includes(id)) onCaught();
+  }
+
+  // Eigene Position an die anderen senden (10x pro Sekunde)
+  game.stateTimer += dt;
+  if (net && game.stateTimer >= 0.1) {
+    game.stateTimer = 0;
+    net.send({ t: 'state', data: myStateData() });
+  }
+
+  // Gegner-Zustand an die anderen senden (nur Host)
+  if (net && isHost()) {
+    game.enemyTimer += dt;
+    if (game.enemyTimer >= 0.1) {
+      game.enemyTimer = 0;
+      net.send({ t: 'enemy', data: { ...game.enemy.snapshot(), caught: game.pendingCaught.splice(0) } });
+    }
+  }
+
+  // Andere Spieler darstellen
+  for (const r of game.remotes.values()) {
+    r.group.position.lerp(r.target, 0.25);
+    r.group.rotation.y = r.yaw;
+  }
+
+  // Untertitel ausblenden
+  if (game.subtitleT > 0) {
+    game.subtitleT -= dt;
+    if (game.subtitleT <= 0) $('subtitle').textContent = '';
+  }
+
+  if (player.phoneOpen) refreshPhone();
+  updateHud(micLevel);
+}
+
+// =====================================================================
+// Start
+// =====================================================================
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (game.active && !game.paused) tick(dt);
+  if (game.active) renderer.render(scene, camera);
+}
+
+initThree();
+initUI();
+showMenu();
+requestAnimationFrame(loop);

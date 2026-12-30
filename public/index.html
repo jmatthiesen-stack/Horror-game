@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The Curse of Blackwood Forest</title>
+  <link rel="stylesheet" href="/style.css" />
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js" } }
+  </script>
+  <script type="module" src="/js/main.js"></script>
+</head>
+<body>
+  <canvas id="game" class="hidden"></canvas>
+
+  <!-- Hauptmenü -->
+  <section id="menu" class="screen menu">
+    <div class="menu-art"></div>
+    <div class="menu-left">
+      <div class="title">
+        <span class="t-small">THE CURSE OF</span>
+        <span class="t-big">BLACKWOOD</span>
+        <span class="t-red">FOREST</span>
+      </div>
+      <nav class="menu-nav">
+        <button id="btnNew">Neues Spiel</button>
+        <button id="btnMulti">Mehrspieler</button>
+        <button id="btnSettings">Einstellungen</button>
+        <button id="btnCredits">Credits</button>
+        <button id="btnExit">Beenden</button>
+      </nav>
+      <p id="menuMsg" class="msg"></p>
+    </div>
+  </section>
+
+  <!-- Kapitelauswahl (Neues Spiel) -->
+  <section id="chapterSel" class="screen hidden">
+    <h1>Kapitel</h1>
+    <div id="chapterGrid" class="chapter-grid"></div>
+    <p id="chapterDesc" class="desc"></p>
+    <button id="btnChapterStart" class="wide">Kapitel starten</button>
+    <button id="btnBackChapters" class="ghost">Zurück</button>
+    <p id="chapterMsg" class="msg"></p>
+  </section>
+
+  <!-- Mehrspieler -->
+  <section id="multi" class="screen hidden">
+    <h1>Mehrspieler</h1>
+    <div class="panel">
+      <label>Dein Name<input id="name" maxlength="16" value="Spieler" /></label>
+      <button id="btnCreate">Lobby erstellen</button>
+      <label>Lobby-Code<input id="code" maxlength="5" placeholder="ABCDE" /></label>
+      <button id="btnJoin">Lobby beitreten</button>
+      <p class="sub small">Freunde öffnen den Link aus der Lobby oder geben den Code ein.</p>
+    </div>
+    <button id="btnBackMulti" class="ghost">Zurück</button>
+    <p id="multiMsg" class="msg"></p>
+  </section>
+
+  <!-- Lobby -->
+  <section id="lobby" class="screen hidden">
+    <h1>Lobby</h1>
+    <p>Code: <strong id="lobbyCode">-----</strong></p>
+    <p class="sub small">Link zum Teilen: <code id="gameLink"></code></p>
+    <div class="row">
+      <div class="panel">
+        <h2>Spieler</h2>
+        <ul id="playerList"></ul>
+        <button id="btnStart">Spiel starten</button>
+        <button id="btnLeave" class="ghost">Lobby verlassen</button>
+      </div>
+      <div class="panel">
+        <h2>Kapitel</h2>
+        <div id="lobbyChapters" class="chapters"></div>
+        <p class="sub small">Nur der Host wählt das Kapitel.</p>
+      </div>
+    </div>
+    <p id="lobbyMsg" class="msg"></p>
+  </section>
+
+  <!-- Einstellungen -->
+  <section id="settings" class="screen hidden">
+    <h1>Einstellungen</h1>
+    <div class="panel">
+      <label>Mausempfindlichkeit <span id="sensVal"></span>
+        <input id="sens" type="range" min="0.3" max="2.5" step="0.1" />
+      </label>
+      <label>Server für Mehrspieler <span class="sub small">(leer = dieses Programm)</span>
+        <input id="server" type="text" placeholder="http://192.168.0.10:8787" />
+      </label>
+      <label class="check"><input id="subs" type="checkbox" /> Untertitel anzeigen</label>
+      <button id="btnMic">Mikrofon aktivieren</button>
+      <p id="micMsg" class="msg"></p>
+    </div>
+    <button id="btnBackSettings" class="ghost">Zurück</button>
+  </section>
+
+  <!-- Credits -->
+  <section id="credits" class="screen hidden">
+    <h1>Credits</h1>
+    <div class="panel credits">
+      <p><b>The Curse of Blackwood Forest</b></p>
+      <p>Prototyp in Arbeit</p>
+      <p>Engine: Three.js · Mehrspieler: ws</p>
+      <p class="sub small">Namen des Teams folgen.</p>
+    </div>
+    <button id="btnBackCredits" class="ghost">Zurück</button>
+  </section>
+
+  <!-- Zwischensequenz Kapitel 1 -->
+  <div id="intro" class="intro hidden">
+    <div class="intro-text">
+      <p id="introText"></p>
+      <p class="hint" id="introNext">Weiter</p>
+    </div>
+  </div>
+
+  <!-- Spiel-Oberfläche -->
+  <div id="hud" class="hidden">
+    <div id="vignette"></div>
+    <div id="crosshair">+</div>
+
+    <div id="stats">
+      <div class="label">Mikrofon</div>
+      <div class="bar"><i id="micBar"></i></div>
+      <div class="label">Dein Lärm (Gegner hören das)</div>
+      <div class="bar"><i id="noiseBar" class="noise"></i></div>
+      <div class="label">Taschenlampe <span id="batText"></span></div>
+      <div class="bar"><i id="batBar"></i></div>
+      <div id="invText"></div>
+      <div id="statusText"></div>
+    </div>
+
+    <div id="prompt"></div>
+    <div id="subtitle"></div>
+
+    <div id="phone" class="hidden">
+      <div class="phone-screen">
+        <div id="phoneClock"></div>
+        <div id="phoneBattery"></div>
+        <h3>Nachrichten</h3>
+        <ul id="phoneMsgs"></ul>
+        <p class="hint">[Q] schließen</p>
+      </div>
+    </div>
+
+    <div id="pause" class="hidden">
+      <h2 id="pauseTitle">Pause</h2>
+      <button id="btnResume">Weiter</button>
+      <button id="btnQuit" class="ghost">Zum Hauptmenü</button>
+      <p class="hint">WASD bewegen · Maus umsehen · Shift rennen · C ducken · E benutzen · F Licht · Q Handy · V sprechen · R Batterie · G Gepäck ablegen</p>
+    </div>
+  </div>
+</body>
+</html>
