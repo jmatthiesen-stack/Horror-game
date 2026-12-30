@@ -17,7 +17,7 @@ import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
 
 // Modelle aus Blender (blender/make_van.py und blender/make_props.py).
 // Fehlt eine Datei, bleiben die einfachen Boxen aus world.js.
-const models = { van: null, cabin: null, trees: null, car: null, lukas: null, notebook: null };
+const models = { van: null, cabin: null, trees: null, car: null, lukas: null, notebook: null }; // notebook = Laptop
 const loader = new GLTFLoader();
 const loadGltf = (url) => new Promise((res) => loader.load(url, (g) => res(g.scene), undefined, () => res(null)));
 // Die Figur-Datei bringt Boden und Kugel aus der Quelldatei mit: die blenden wir aus
@@ -293,6 +293,10 @@ function initUI() {
     };
   }
 
+  for (const li of document.querySelectorAll('.lp-files li')) {
+    li.addEventListener('click', () => showLaptopFile(Number(li.dataset.file)));
+  }
+
   // Menü: Mausversatz und Pfeiltasten
   document.addEventListener('mousemove', (e) => {
     if ($('menu').classList.contains('hidden')) return;
@@ -347,6 +351,10 @@ function initUI() {
     }
     if (game.cine) {
       if (['Enter', 'Space', 'Escape'].includes(e.code)) endFlyover();
+      return;
+    }
+    if (game.laptopOpen) {
+      laptopKey(e);
       return;
     }
     if (!game.active || game.paused) return;
@@ -710,6 +718,8 @@ function updateFlyover(dt) {
 function endFlyover() {
   if (!game.cine) return;
   game.cine = null;
+  game.laptopOpen = false;
+  $('laptop').classList.add('hidden');
   $('cineTitle').classList.add('hidden');
   $('cineTitle').classList.remove('show');
   $('hud').classList.remove('hidden');
@@ -745,6 +755,75 @@ function say(text, secs = 3.5) {
   if (!settings.subs) return;
   $('subtitle').textContent = text;
   game.subtitleT = secs;
+}
+
+// ----- Laptop von Jonas -----
+// Beim Tippen wird jede Taste durch das nächste Zeichen des Passworts ersetzt.
+const LAPTOP_USER = 'Jonas';
+const LAPTOP_PASS = 'Quelle';
+const LAPTOP_FILES = [
+  { name: 'Notiz.txt', text: 'Wenn er kommt: nicht rufen, nicht antworten, die Tür nicht öffnen.\n\n– L.' },
+  { name: 'Roth_1957.txt', text: 'Foto: Förster Edmund Roth, 1957, im Försteranzug.\n\nRückseite: „Für Heinrich, damit du den Weg nicht vergisst.“\nE. R.' },
+  { name: 'Karte.txt', text: 'Waldweg mit roten Markierungen:\n1. Verlassene Hütte (800 m)\n2. Hohlweg\n3. Kreuz auf der Lichtung\n4. Kleiner See\n5. Quelle' },
+];
+const lp = { typed: '' };
+
+function openLaptop() {
+  game.laptopOpen = true;
+  game.paused = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  $('pause').classList.add('hidden');
+  lp.typed = '';
+  $('lpLogin').classList.remove('hidden');
+  $('lpDesk').classList.add('hidden');
+  $('lpMsg').textContent = '';
+  renderLaptopLogin();
+  $('laptop').classList.remove('hidden');
+}
+
+function closeLaptop() {
+  game.laptopOpen = false;
+  $('laptop').classList.add('hidden');
+  $('pauseTitle').textContent = 'Pause';
+  $('pause').classList.remove('hidden');
+}
+
+function renderLaptopLogin() {
+  $('lpPass').textContent = lp.typed;
+}
+
+function laptopLoginFail(msg) {
+  $('lpMsg').textContent = msg;
+  const box = $('lpLogin');
+  box.classList.remove('lp-shake');
+  void box.offsetWidth;
+  box.classList.add('lp-shake');
+}
+
+function laptopEnter() {
+  if (lp.typed.length < LAPTOP_PASS.length) return laptopLoginFail('Passwort ist noch nicht vollständig.');
+  if (lp.typed !== LAPTOP_PASS) return laptopLoginFail('Falsches Passwort.');
+  $('lpLogin').classList.add('hidden');
+  $('lpDesk').classList.remove('hidden');
+  showLaptopFile(0);
+}
+
+function showLaptopFile(i) {
+  for (const li of document.querySelectorAll('.lp-files li')) li.classList.toggle('sel', Number(li.dataset.file) === i);
+  $('lpFile').textContent = LAPTOP_FILES[i].text;
+}
+
+function laptopKey(e) {
+  if (e.code === 'Escape') return closeLaptop();
+  if (!$('lpLogin').classList.contains('hidden')) {
+    if (e.code === 'Enter' || e.code === 'NumpadEnter') return laptopEnter();
+    if (e.code === 'Backspace') lp.typed = lp.typed.slice(0, -1);
+    else if (e.key.length === 1 && /[a-zäöüß]/i.test(e.key) && lp.typed.length < LAPTOP_PASS.length) {
+      lp.typed += LAPTOP_PASS[lp.typed.length];
+    }
+    $('lpMsg').textContent = '';
+    renderLaptopLogin();
+  }
 }
 
 // Skript-Ereignisse nach Zeit abspielen
@@ -810,6 +889,7 @@ function labelFor(t) {
       return player.hidden ? 'Aus dem Versteck kommen' : `Verstecken (${t.label})`;
     case 'ignition': return t.label;
     case 'journal': return 'Jagdbuch aufnehmen';
+    case 'laptop': return t.label;
     case 'cabin': return game.world.door.open ? t.label : 'Hütte (Tür ist zu)';
     default: return '';
   }
@@ -829,6 +909,8 @@ function interact() {
       t.mesh.visible = false;
       player.spareBatteries++;
       return say('Ersatzbatterie. [R] lädt die Taschenlampe nach.');
+    case 'laptop':
+      return openLaptop();
     case 'journal':
       t.taken = true;
       t.mesh.visible = false;

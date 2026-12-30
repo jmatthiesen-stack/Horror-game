@@ -160,13 +160,15 @@ export function buildWorld(root, chapter, models = null) {
   }
 
   // Kapitel 6: Jagdbuch im Wald, aufnehmbar
-  if (chapter === 6) {
-    const jb = item('journal', -6, 0, -16, 0.22, 0.03, 0.3, 0x5a2a1a);
+  if (chapter === 6) item('journal', -6, 0, -16, 0.22, 0.03, 0.3, 0x5a2a1a);
+
+  // Kapitel 2: Laptop von Jonas auf der Liege in der Hütte
+  if (chapter === 2) {
+    fixture('laptop', 14.4, CAB_Z - 0.6, { label: 'Laptop öffnen' });
     if (models?.notebook) {
-      root.remove(jb.mesh);
-      jb.mesh = models.notebook.clone();
-      jb.mesh.position.set(-6, 0, -16);
-      root.add(jb.mesh);
+      const lap = models.notebook.clone();
+      lap.position.set(14.4, 0.5, CAB_Z - 0.6);
+      root.add(lap);
     }
   }
 

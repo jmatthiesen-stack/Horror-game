@@ -140,6 +140,28 @@
   <!-- Spiel-Oberfläche -->
   <div id="cineTitle" class="hidden"><span id="cineK"></span><span id="cineT"></span></div>
 
+  <!-- Laptop von Jonas: Anmeldung mit Passwort, danach der Desktop mit Dateien -->
+  <div id="laptop" class="hidden">
+    <div class="lp-screen">
+      <div id="lpLogin" class="lp-login">
+        <div class="lp-avatar">J</div>
+        <div class="lp-user">Jonas</div>
+        <div class="lp-pass"><span id="lpPass"></span><span class="lp-caret">|</span></div>
+        <p class="lp-hint">Passwort eingeben und Enter drücken · Esc schließt den Laptop</p>
+        <p id="lpMsg" class="lp-msg"></p>
+      </div>
+      <div id="lpDesk" class="lp-desk hidden">
+        <ul class="lp-files">
+          <li data-file="0">Notiz.txt</li>
+          <li data-file="1">Roth_1957.txt</li>
+          <li data-file="2">Karte.txt</li>
+        </ul>
+        <div id="lpFile" class="lp-file"></div>
+        <p class="lp-hint">Esc schließt den Laptop</p>
+      </div>
+    </div>
+  </div>
+
   <div id="hud" class="hidden">
     <div id="vignette"></div>
     <div id="crosshair">+</div>
