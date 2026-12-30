@@ -10,6 +10,13 @@ import { Player } from './player.js';
 import { Stalker } from './enemy.js';
 import { Mic } from './mic.js';
 import { Net } from './net.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// Campingbus aus Blender (blender/make_van.py). Wird geladen, sobald verfügbar.
+let vanModel = null;
+new GLTFLoader().load('/assets/van.glb', (g) => { vanModel = g.scene; }, undefined, () => {});
+
+const FLY_SEC = 16; // Länge des Kameraflugs zu Beginn jedes Kapitels
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -199,6 +206,7 @@ function initUI() {
     showMenu();
   };
   canvas.addEventListener('click', () => {
+    if (game.cine) return endFlyover();
     if (game.active && !document.pointerLockElement) canvas.requestPointerLock();
   });
 
@@ -206,6 +214,10 @@ function initUI() {
   document.addEventListener('keydown', (e) => {
     if (isIntroVisible()) {
       if (['Enter', 'Space', 'KeyE'].includes(e.code) && !e.repeat) advanceIntro();
+      return;
+    }
+    if (game.cine) {
+      if (['Enter', 'Space', 'Escape'].includes(e.code)) endFlyover();
       return;
     }
     if (!game.active || game.paused) return;
@@ -495,9 +507,15 @@ function startGame(chapter) {
   game.enemyTimer = 0;
   root.clear();
 
-  game.world = buildWorld(root, chapter);
+  game.world = buildWorld(root, chapter, !!vanModel);
+  if (vanModel) {
+    const van = vanModel.clone();
+    van.position.set(game.world.vanPos.x, 0, game.world.vanPos.z);
+    root.add(van);
+  }
   game.enemy = new Stalker(root, game.world.enemySpawn.x, game.world.enemySpawn.z, game.world.enemyHome);
   player.reset(game.world.spawn);
+  game.cine = null;
 
   // Festes Ablaufskript (Kapitel 3) und das Licht im Wald
   game.script = { events: SCRIPTS[chapter] || [], idx: 0 };
@@ -511,6 +529,49 @@ function startGame(chapter) {
   }
 
   showScreen('game');
+  startFlyover(chapter);
+}
+
+// ----- Kameraflug zu Beginn jedes Kapitels -----
+// Die Kamera fliegt über den Wald auf das Lager zu. Klick, Enter, Leertaste oder Esc überspringen den Flug.
+function startFlyover(chapter) {
+  const sp = game.world.spawn;
+  const path = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-74, 20, -100),
+    new THREE.Vector3(-52, 13, -78),
+    new THREE.Vector3(-32, 8, -56),
+    new THREE.Vector3(-17, 4.5, -36),
+    new THREE.Vector3(-7, 2.7, -21),
+    new THREE.Vector3(sp.x, 1.7, sp.z),
+  ], false, 'centripetal');
+  game.cine = { t: 0, path };
+  $('hud').classList.add('hidden');
+  $('cineK').textContent = `Kapitel ${chapter}`;
+  $('cineT').textContent = CHAPTERS[chapter - 1]?.title || '';
+  $('cineTitle').classList.remove('hidden');
+  requestAnimationFrame(() => $('cineTitle').classList.add('show'));
+  updateFlyover(0);
+}
+
+function updateFlyover(dt) {
+  const c = game.cine;
+  c.t += dt;
+  const k = Math.min(1, c.t / FLY_SEC);
+  const u = k * k * (3 - 2 * k); // weich anfahren und abbremsen
+  camera.position.copy(c.path.getPointAt(u));
+  camera.position.y += Math.sin(c.t * 1.2) * 0.03; // ganz leichtes Schweben
+  camera.lookAt(c.path.getPointAt(Math.min(1, u + 0.05)));
+  if (k > 0.8) $('cineTitle').classList.remove('show');
+  if (k >= 1) endFlyover();
+}
+
+function endFlyover() {
+  if (!game.cine) return;
+  game.cine = null;
+  $('cineTitle').classList.add('hidden');
+  $('cineTitle').classList.remove('show');
+  $('hud').classList.remove('hidden');
+  player.applyCamera(camera);
   $('pauseTitle').textContent = 'Bereit?';
   $('pause').classList.remove('hidden');
   say('Ihr seid angekommen. Der Campingbus steht am Waldrand.', 6);
@@ -524,6 +585,8 @@ function exitGame(keepNet) {
   root.clear();
   game.remotes.clear();
   game.world = null;
+  game.cine = null;
+  $('cineTitle').classList.add('hidden');
   game.enemy = null;
   $('pause').classList.add('hidden');
   $('phone').classList.add('hidden');
@@ -783,7 +846,8 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (game.active && !game.paused) tick(dt);
+  if (game.active && game.cine) updateFlyover(dt);
+  else if (game.active && !game.paused) tick(dt);
   if (game.active) renderer.render(scene, camera);
 }
 

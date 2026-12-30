@@ -15,7 +15,7 @@ const VAN_Z = -8;   // Campingbus
 const CAB_X = 16;   // Hütte
 const CAB_Z = -22;
 
-export function buildWorld(root, chapter) {
+export function buildWorld(root, chapter, withVanModel = false) {
   const colliders = [];   // Hindernisse: { type:'rect', ... } oder { type:'circle', ... }
   const items = [];       // Gegenstände zum Aufheben
   const fixtures = [];    // Fest installierte Dinge: Tür, Versteck, Zündung
@@ -36,6 +36,13 @@ export function buildWorld(root, chapter) {
     }
     return { mesh, collider };
   }
+
+  // Campingbus-Teile: sichtbar nur ohne das Modell aus Blender (Kollision bleibt immer)
+  const vanBlock = (...a) => {
+    const r = block(...a);
+    if (withVanModel) r.mesh.visible = false;
+    return r;
+  };
 
   // Gegenstand, den man aufheben kann
   function item(kind, x, y, z, w, h, d, color) {
@@ -78,11 +85,11 @@ export function buildWorld(root, chapter) {
   }
 
   // ---------- Campingbus ----------
-  block(0, 0.3, VAN_Z, 2.2, 2.5, 5.2, 0xb9b3a4);                 // Karosserie
-  block(0, 2.8, VAN_Z + 0.6, 2.0, 0.3, 3.2, 0xa9a394, false);    // Dachaufbau
-  block(1.11, 1.4, VAN_Z + 1.2, 0.02, 0.7, 1.6, 0x1b2430, false); // Seitenfenster
+  vanBlock(0, 0.3, VAN_Z, 2.2, 2.5, 5.2, 0xb9b3a4);                 // Karosserie
+  vanBlock(0, 2.8, VAN_Z + 0.6, 2.0, 0.3, 3.2, 0xa9a394, false);    // Dachaufbau
+  vanBlock(1.11, 1.4, VAN_Z + 1.2, 0.02, 0.7, 1.6, 0x1b2430, false); // Seitenfenster
   for (const [wx, wz] of [[-1.0, -1.6], [1.0, -1.6], [-1.0, 1.9], [1.0, 1.9]]) {
-    block(wx, 0, VAN_Z + wz, 0.3, 0.4, 0.7, 0x0c0c0c, false);    // Räder
+    vanBlock(wx, 0, VAN_Z + wz, 0.3, 0.4, 0.7, 0x0c0c0c, false);    // Räder
   }
   block(-1.7, 0, VAN_Z + 0.4, 0.6, 0.8, 0.6, 0x6b4a2e);          // Kiste neben dem Bus
 
@@ -131,6 +138,7 @@ export function buildWorld(root, chapter) {
 
   return {
     // Kapitel 3: Stelle im Wald, an der ein Licht erscheint (das Ding, das beobachtet)
+    vanPos: { x: 0, z: VAN_Z },
     watchSpot: chapter >= 3 ? { x: -22, y: 2.2, z: -24 } : null,
     colliders,
     items,

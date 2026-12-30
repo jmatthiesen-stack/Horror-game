@@ -6,7 +6,7 @@
   <title>The Curse of Blackwood Forest</title>
   <link rel="stylesheet" href="/style.css" />
   <script type="importmap">
-    { "imports": { "three": "/vendor/three/build/three.module.js" } }
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
   </script>
   <script type="module" src="/js/main.js"></script>
 </head>
@@ -116,6 +116,8 @@
   </div>
 
   <!-- Spiel-Oberfläche -->
+  <div id="cineTitle" class="hidden"><span id="cineK"></span><span id="cineT"></span></div>
+
   <div id="hud" class="hidden">
     <div id="vignette"></div>
     <div id="crosshair">+</div>

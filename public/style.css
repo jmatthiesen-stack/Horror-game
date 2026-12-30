@@ -236,3 +236,14 @@ code { font-size: 13px; color: #d7a0a0; word-break: break-all; }
 @media (max-width: 700px) {
   .chapter-panel { width: 100vw; padding: 24px 18px; background: rgba(3, 5, 8, 0.78); }
 }
+
+/* Kapitelname während des Kameraflugs */
+#cineTitle {
+  position: fixed; left: 0; right: 0; bottom: 13%; z-index: 8;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  text-align: center; pointer-events: none;
+  opacity: 0; transition: opacity 1.4s ease;
+}
+#cineTitle.show { opacity: 1; }
+#cineK { font-size: 14px; letter-spacing: 0.35em; text-transform: uppercase; color: #b58b8b; }
+#cineT { font-size: clamp(26px, 4vw, 44px); color: #e8dede; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9); }
