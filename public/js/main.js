@@ -789,7 +789,8 @@ function closeLaptop() {
 }
 
 function renderLaptopLogin() {
-  $('lpPass').textContent = lp.typed;
+  // Nur Punkte anzeigen, das Passwort selbst bleibt unsichtbar
+  $('lpPass').textContent = '•'.repeat(lp.typed.length);
 }
 
 function laptopLoginFail(msg) {
