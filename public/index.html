@@ -15,7 +15,8 @@
 
   <!-- Hauptmenü -->
   <section id="menu" class="screen menu">
-    <div class="menu-stage">
+    <div class="menu-fog"></div>
+    <div class="menu-stage" id="menuStage">
       <!-- Titel und Schild sind im Hintergrundbild. Die Knöpfe liegen über den Schrift-Zeilen. -->
       <nav class="menu-nav">
         <button id="btnNew" class="m1" aria-label="Neues Spiel"></button>
@@ -81,7 +82,27 @@
   <!-- Einstellungen -->
   <section id="settings" class="screen hidden">
     <h1>Einstellungen</h1>
-    <div class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab sel" data-tab="tab-grafik" role="tab">Grafik</button>
+      <button class="tab" data-tab="tab-steuerung" role="tab">Steuerung &amp; Ton</button>
+    </div>
+
+    <div class="panel" id="tab-grafik">
+      <label>Helligkeit <span id="brightVal"></span>
+        <input id="bright" type="range" min="0.6" max="1.6" step="0.05" />
+      </label>
+      <label>Grafikqualität
+        <select id="quality">
+          <option value="hoch">Hoch (Standard)</option>
+          <option value="mittel">Mittel</option>
+          <option value="kartoffel">Kartoffelgrafik</option>
+        </select>
+      </label>
+      <label class="check"><input id="blur" type="checkbox" /> Bewegungsunschärfe</label>
+      <p class="sub small">Auflösung und Helligkeit wirken sofort. Die 3D-Modelle (Bäume, Hütte, Bus) wechseln beim nächsten Kapitel.</p>
+    </div>
+
+    <div class="panel hidden" id="tab-steuerung">
       <label>Mausempfindlichkeit <span id="sensVal"></span>
         <input id="sens" type="range" min="0.3" max="2.5" step="0.1" />
       </label>
@@ -89,10 +110,10 @@
         <input id="server" type="text" placeholder="http://192.168.0.10:8787" />
       </label>
       <label class="check"><input id="subs" type="checkbox" /> Untertitel anzeigen</label>
-      <label class="check"><input id="blur" type="checkbox" /> Bewegungsunschärfe</label>
       <button id="btnMic">Mikrofon aktivieren</button>
       <p id="micMsg" class="msg"></p>
     </div>
+
     <button id="btnBackSettings" class="ghost">Zurück</button>
   </section>
 

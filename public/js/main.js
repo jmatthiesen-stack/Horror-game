@@ -33,7 +33,7 @@ const modelsReady = Promise.all([
   }
 });
 // Gesamtes Modell-Paket nur dann benutzen, wenn alles geladen ist (sonst alle Boxen, damit alle Clients gleich aussehen)
-const loadedModels = () => (models.van && models.cabin && models.trees ? models : null);
+const loadedModels = () => (qual().models && models.van && models.cabin && models.trees ? models : null);
 
 const FLY_SEC = 16; // Länge des Kameraflugs zu Beginn jedes Kapitels
 
@@ -51,11 +51,20 @@ const KEYMAP = {
 
 // Einstellungen (im Browser gespeichert)
 const SETTINGS_KEY = 'bw.settings';
+// Grafikstufen: Auflösung, Nebel, Unschärfe und 3D-Modelle
+const QUALITY = {
+  hoch: { pixel: 2, blur: true, models: true, fog: [8, 50] },
+  mittel: { pixel: 1.25, blur: true, models: true, fog: [8, 42] },
+  kartoffel: { pixel: 0.5, blur: false, models: false, fog: [5, 26] },
+};
+const DEFAULT_SETTINGS = { sens: 1, subs: true, blur: true, bright: 1, quality: 'hoch', server: '' };
+const qual = () => QUALITY[settings.quality] || QUALITY.hoch;
+
 function loadSettings() {
   try {
-    return { sens: 1, subs: true, blur: true, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
   } catch {
-    return { sens: 1, subs: true, blur: true };
+    return { ...DEFAULT_SETTINGS };
   }
 }
 const settings = loadSettings();
@@ -65,10 +74,31 @@ const lastCamPos = new THREE.Vector3();
 const lastCamQuat = new THREE.Quaternion();
 let blurAmt = 0;
 
+// Helligkeit und Grafikstufe anwenden (auch während des Spiels)
+function applyDisplay() {
+  document.body.style.filter = `brightness(${settings.bright})`;
+  if (!renderer) return;
+  const q = qual();
+  const pr = Math.min(window.devicePixelRatio, q.pixel);
+  renderer.setPixelRatio(pr);
+  if (composer) composer.setPixelRatio(pr);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+  if (scene?.fog) {
+    scene.fog.near = q.fog[0];
+    scene.fog.far = q.fog[1];
+  }
+}
+
 // Rendert ein Bild; die Unschärfe folgt der Geschwindigkeit der Kamera (Gehen, Rennen, Umsehen, Flug)
 function renderFrame(dt) {
+  if (!(settings.blur && qual().blur)) {
+    blurAmt = 0;
+    renderer.render(scene, camera);
+    return;
+  }
   let target = 0;
-  if (settings.blur && dt > 0) {
+  if (dt > 0) {
     const move = camera.position.distanceTo(lastCamPos) / dt;   // Meter pro Sekunde
     const turn = camera.quaternion.angleTo(lastCamQuat) / dt;   // Radiant pro Sekunde
     target = Math.min(0.85, move * 0.05 + turn * 0.12);
@@ -76,7 +106,7 @@ function renderFrame(dt) {
   lastCamPos.copy(camera.position);
   lastCamQuat.copy(camera.quaternion);
   blurAmt += (target - blurAmt) * 0.2;
-  blurPass.enabled = settings.blur;
+  blurPass.enabled = true;
   blurPass.uniforms['damp'].value = blurAmt;
   composer.render();
 }
@@ -158,8 +188,7 @@ function initThree() {
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
-    composer.setSize(window.innerWidth, window.innerHeight);
+    applyDisplay();
   });
 }
 
@@ -234,6 +263,42 @@ function initUI() {
     settings.blur = $('blur').checked;
     saveSettings();
   };
+  $('bright').oninput = () => {
+    settings.bright = Number($('bright').value);
+    $('brightVal').textContent = Math.round(settings.bright * 100) + ' %';
+    applyDisplay();
+    saveSettings();
+  };
+  $('quality').onchange = () => {
+    settings.quality = $('quality').value;
+    applyDisplay();
+    saveSettings();
+  };
+  for (const t of document.querySelectorAll('.tab')) {
+    t.onclick = () => {
+      for (const x of document.querySelectorAll('.tab')) x.classList.toggle('sel', x === t);
+      for (const id of ['tab-grafik', 'tab-steuerung']) $(id).classList.toggle('hidden', id !== t.dataset.tab);
+    };
+  }
+
+  // Menü: Mausversatz und Pfeiltasten
+  document.addEventListener('mousemove', (e) => {
+    if ($('menu').classList.contains('hidden')) return;
+    const x = e.clientX / window.innerWidth - 0.5;
+    const y = e.clientY / window.innerHeight - 0.5;
+    $('menuStage').style.transform = `translate(${-x * 14}px, ${-y * 8}px) scale(1.02)`;
+  });
+  document.addEventListener('keydown', (e) => {
+    if ($('menu').classList.contains('hidden')) return;
+    const btns = [...document.querySelectorAll('.menu-nav button')];
+    const i = btns.indexOf(document.activeElement);
+    if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
+      e.preventDefault();
+      const d = e.code === 'ArrowDown' ? 1 : -1;
+      const next = btns[(i + d + btns.length) % btns.length] || btns[0];
+      next.focus();
+    }
+  });
   $('subs').onchange = () => {
     settings.subs = $('subs').checked;
     saveSettings();
@@ -330,6 +395,8 @@ function showScreen(name) {
 function showMenu(msg = '') {
   showScreen('menu');
   setMsg('menuMsg', msg);
+  $('menuStage').style.transform = '';
+  $('btnNew').focus({ preventScroll: true });
 }
 
 function isIntroVisible() {
@@ -370,6 +437,12 @@ function openSettings() {
   $('sensVal').textContent = settings.sens.toFixed(1);
   $('subs').checked = settings.subs;
   $('blur').checked = settings.blur;
+  $('bright').value = settings.bright;
+  $('brightVal').textContent = Math.round(settings.bright * 100) + ' %';
+  $('quality').value = settings.quality;
+  for (const x of document.querySelectorAll('.tab')) x.classList.toggle('sel', x.dataset.tab === 'tab-grafik');
+  $('tab-grafik').classList.remove('hidden');
+  $('tab-steuerung').classList.add('hidden');
   $('server').value = settings.server || '';
   setMsg('micMsg', '');
 }
@@ -934,6 +1007,7 @@ async function checkUpdate() {
 }
 
 initThree();
+applyDisplay();
 initUI();
 showMenu();
 checkUpdate();
