@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { CHAPTERS, isUnlocked, completeChapter } from './chapters.js';
 import { buildWorld } from './world.js';
+import { SCRIPTS } from './script.js';
+
+const APP_VERSION = '0.2.0';
+// Neueste Veröffentlichung auf GitHub. Bei einem privaten Repo liefert das nichts (kein Fehler für den Spieler).
+const UPDATE_API = 'https://api.github.com/repos/jmatthiesen-stack/horror-game/releases/latest';
 import { Player } from './player.js';
 import { Stalker } from './enemy.js';
 import { Mic } from './mic.js';
@@ -494,6 +499,17 @@ function startGame(chapter) {
   game.enemy = new Stalker(root, game.world.enemySpawn.x, game.world.enemySpawn.z, game.world.enemyHome);
   player.reset(game.world.spawn);
 
+  // Festes Ablaufskript (Kapitel 3) und das Licht im Wald
+  game.script = { events: SCRIPTS[chapter] || [], idx: 0 };
+  game.watchT = 0;
+  game.watchLight = null;
+  if (game.world.watchSpot) {
+    const w = game.world.watchSpot;
+    game.watchLight = new THREE.PointLight(0xffd9a0, 0, 26, 1.5);
+    game.watchLight.position.set(w.x, w.y, w.z);
+    root.add(game.watchLight);
+  }
+
   showScreen('game');
   $('pauseTitle').textContent = 'Bereit?';
   $('pause').classList.remove('hidden');
@@ -524,6 +540,25 @@ function say(text, secs = 3.5) {
   if (!settings.subs) return;
   $('subtitle').textContent = text;
   game.subtitleT = secs;
+}
+
+// Skript-Ereignisse nach Zeit abspielen
+function runScript(dt) {
+  const s = game.script;
+  if (s) {
+    while (s.idx < s.events.length && game.elapsed >= s.events[s.idx].at) {
+      const ev = s.events[s.idx++];
+      if (ev.say) say(ev.say, 6);
+      if (ev.watch) game.watchT = ev.watch;
+      if (ev.noise && isHost() && game.enemy) {
+        // Geräusch in der Nähe: der Gegner geht dorthin, wo der Spieler steht (versetzt)
+        game.enemy.state = 'investigate';
+        game.enemy.goal = { x: player.pos.x - 5, z: player.pos.z + 3 };
+      }
+    }
+  }
+  if (game.watchT > 0) game.watchT -= dt;
+  if (game.watchLight) game.watchLight.intensity = game.watchT > 0 ? 4 : 0;
 }
 
 function onCaught() {
@@ -563,6 +598,7 @@ function labelFor(t) {
     case 'hide':
       return player.hidden ? 'Aus dem Versteck kommen' : `Verstecken (${t.label})`;
     case 'ignition': return t.label;
+    case 'cabin': return game.world.door.open ? t.label : 'Hütte (Tür ist zu)';
     default: return '';
   }
 }
@@ -603,6 +639,13 @@ function interact() {
       }
       player.hideAt(t);
       return say('Du duckst dich und hältst den Atem.');
+    case 'cabin':
+      if (!game.world.door.open) return say('Die Tür ist zu. Schließ sie erst auf und öffne sie.');
+      if (net && !net.isHost) return say('Nur der Host kann die Runde beenden.');
+      say('Ihr seid drin. Die Tür fällt ins Schloss.');
+      if (net) net.send({ t: 'end' });
+      else onEnd();
+      return;
     case 'ignition':
       if (net && !net.isHost) return say('Nur der Host kann den Wagen starten.');
       if (net) net.send({ t: 'end' });
@@ -682,6 +725,7 @@ function tick(dt) {
   player.updateLight(dt);
   player.applyCamera(camera);
   game.target = findTarget();
+  runScript(dt);
 
   // Gegner: nur der Host rechnet die KI
   const id = myId();
@@ -736,7 +780,33 @@ function loop(now) {
   if (game.active) renderer.render(scene, camera);
 }
 
+// Prüft, ob es auf GitHub eine neuere Version gibt, und zeigt dann einen Hinweis im Menü
+function isNewer(a, b) {
+  const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  }
+  return false;
+}
+
+async function checkUpdate() {
+  try {
+    const r = await fetch(UPDATE_API, { headers: { Accept: 'application/vnd.github+json' } });
+    if (!r.ok) return;
+    const rel = await r.json();
+    const latest = String(rel.tag_name || '').replace(/^v/, '');
+    if (!latest || !isNewer(latest, APP_VERSION)) return;
+    const b = $('updateBanner');
+    b.textContent = `Neue Version ${latest} verfügbar: hier herunterladen`;
+    b.href = rel.html_url;
+    b.classList.remove('hidden');
+  } catch {
+    /* offline oder privates Repo: dann eben kein Hinweis */
+  }
+}
+
 initThree();
 initUI();
 showMenu();
+checkUpdate();
 requestAnimationFrame(loop);

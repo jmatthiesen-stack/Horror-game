@@ -1,5 +1,5 @@
 // Desktop-Hülle für Windows: startet den Spielserver lokal und öffnet das Spiel in einem Fenster.
-const { app, BrowserWindow, Menu, session, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, session, ipcMain, shell } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -34,6 +34,11 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
     },
+  });
+  // Links (z. B. der Update-Hinweis) im Browser öffnen, nicht im Spielfenster
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url);
+    return { action: 'deny' };
   });
   Menu.setApplicationMenu(null);
   loadGame();
