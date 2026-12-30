@@ -17,16 +17,28 @@ import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
 
 // Modelle aus Blender (blender/make_van.py und blender/make_props.py).
 // Fehlt eine Datei, bleiben die einfachen Boxen aus world.js.
-const models = { van: null, cabin: null, trees: null };
+const models = { van: null, cabin: null, trees: null, car: null, lukas: null, notebook: null };
 const loader = new GLTFLoader();
 const loadGltf = (url) => new Promise((res) => loader.load(url, (g) => res(g.scene), undefined, () => res(null)));
+// Die Figur-Datei bringt Boden und Kugel aus der Quelldatei mit: die blenden wir aus
+const loadClean = async (url) => {
+  const s = await loadGltf(url);
+  s?.traverse((o) => { if (o.isMesh && /^(Icosphere|Plane)/.test(o.name)) o.visible = false; });
+  return s;
+};
 const modelsReady = Promise.all([
   loadGltf('/assets/van.glb'),
   loadGltf('/assets/cabin.glb'),
   loadGltf('/assets/trees.glb'),
-]).then(([van, cabin, treeScene]) => {
+  loadClean('/assets/car.glb'),
+  loadClean('/assets/lukas.glb'),
+  loadClean('/assets/notebook.glb'),
+]).then(([van, cabin, treeScene, car, lukas, notebook]) => {
   models.van = van;
   models.cabin = cabin;
+  models.car = car;
+  models.lukas = lukas;
+  models.notebook = notebook;
   if (treeScene) {
     const a = treeScene.getObjectByName('Kiefer_A'), b = treeScene.getObjectByName('Kiefer_B');
     if (a && b) models.trees = [a, b];
@@ -797,6 +809,7 @@ function labelFor(t) {
     case 'hide':
       return player.hidden ? 'Aus dem Versteck kommen' : `Verstecken (${t.label})`;
     case 'ignition': return t.label;
+    case 'journal': return 'Jagdbuch aufnehmen';
     case 'cabin': return game.world.door.open ? t.label : 'Hütte (Tür ist zu)';
     default: return '';
   }
@@ -816,6 +829,10 @@ function interact() {
       t.mesh.visible = false;
       player.spareBatteries++;
       return say('Ersatzbatterie. [R] lädt die Taschenlampe nach.');
+    case 'journal':
+      t.taken = true;
+      t.mesh.visible = false;
+      return say('Edmund Roths Jagdbuch. Letzter Eintrag: „Die Hirschkuh ist nicht mehr zu finden. Sie kommt nur noch in meinen Träumen. Heute habe ich sie gesehen. Heute schieße ich.“', 9);
     case 'key':
       t.taken = true;
       t.mesh.visible = false;
