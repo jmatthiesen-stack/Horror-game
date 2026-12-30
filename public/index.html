@@ -15,20 +15,17 @@
 
   <!-- Hauptmenü -->
   <section id="menu" class="screen menu">
-    <div class="menu-art"></div>
-    <div class="menu-left">
-      <div class="title">
-        <span class="t-small">THE CURSE OF</span>
-        <span class="t-big">BLACKWOOD</span>
-        <span class="t-red">FOREST</span>
-      </div>
+    <div class="menu-stage">
+      <!-- Titel und Schild sind im Hintergrundbild. Die Knöpfe liegen über den Schrift-Zeilen. -->
       <nav class="menu-nav">
-        <button id="btnNew">Neues Spiel</button>
-        <button id="btnMulti">Mehrspieler</button>
-        <button id="btnSettings">Einstellungen</button>
-        <button id="btnCredits">Credits</button>
-        <button id="btnExit">Beenden</button>
+        <button id="btnNew" class="m1" aria-label="Neues Spiel"></button>
+        <button id="btnSettings" class="m2" aria-label="Einstellungen"></button>
+        <button id="btnCredits" class="m3" aria-label="Credits"></button>
+        <button id="btnExit" class="m4" aria-label="Beenden"></button>
+        <button id="btnMulti" class="m5">Mehrspieler</button>
       </nav>
+    </div>
+    <div class="menu-foot">
       <a id="updateBanner" class="update-banner hidden" target="_blank" rel="noopener"></a>
       <p id="menuMsg" class="msg"></p>
     </div>
@@ -36,12 +33,14 @@
 
   <!-- Kapitelauswahl (Neues Spiel) -->
   <section id="chapterSel" class="screen hidden">
-    <h1>Kapitel</h1>
-    <div id="chapterGrid" class="chapter-grid"></div>
-    <p id="chapterDesc" class="desc"></p>
-    <button id="btnChapterStart" class="wide">Kapitel starten</button>
-    <button id="btnBackChapters" class="ghost">Zurück</button>
-    <p id="chapterMsg" class="msg"></p>
+    <div class="chapter-panel">
+      <h1>Kapitel</h1>
+      <div id="chapterGrid" class="chapter-grid"></div>
+      <p id="chapterDesc" class="desc"></p>
+      <button id="btnChapterStart" class="wide">Kapitel starten</button>
+      <button id="btnBackChapters" class="ghost">Zurück</button>
+      <p id="chapterMsg" class="msg"></p>
+    </div>
   </section>
 
   <!-- Mehrspieler -->

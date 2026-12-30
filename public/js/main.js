@@ -550,6 +550,12 @@ function runScript(dt) {
       const ev = s.events[s.idx++];
       if (ev.say) say(ev.say, 6);
       if (ev.watch) game.watchT = ev.watch;
+      if (ev.end && isHost()) {
+        // Letzter Schritt des Skripts: Kapitel ist beendet
+        if (net) net.send({ t: 'end' });
+        else onEnd();
+        return;
+      }
       if (ev.noise && isHost() && game.enemy) {
         // Geräusch in der Nähe: der Gegner geht dorthin, wo der Spieler steht (versetzt)
         game.enemy.state = 'investigate';
@@ -726,6 +732,7 @@ function tick(dt) {
   player.applyCamera(camera);
   game.target = findTarget();
   runScript(dt);
+  if (!game.active) return; // Skript hat das Kapitel beendet
 
   // Gegner: nur der Host rechnet die KI
   const id = myId();

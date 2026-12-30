@@ -126,12 +126,12 @@ export function buildWorld(root, chapter) {
   block(14.4, 0, CAB_Z - 0.6, 2.0, 0.5, 1.0, 0x33281e);            // Liege
   fixture('hide', 17.5, CAB_Z + 0.8, { label: 'im Schrank' });
 
-  // Kapitel 3: Ausgang ist die Hütte. Die Tür muss offen sein.
-  if (chapter === 3) fixture('cabin', CAB_X, CAB_Z + 1.2, { label: 'In die Hütte gehen' });
+  // Ab Kapitel 3: Ausgang ist die Hütte. Die Tür muss offen sein.
+  if (chapter >= 3) fixture('cabin', CAB_X, CAB_Z + 1.2, { label: 'In die Hütte gehen' });
 
   return {
     // Kapitel 3: Stelle im Wald, an der ein Licht erscheint (das Ding, das beobachtet)
-    watchSpot: chapter === 3 ? { x: -22, y: 2.2, z: -24 } : null,
+    watchSpot: chapter >= 3 ? { x: -22, y: 2.2, z: -24 } : null,
     colliders,
     items,
     fixtures,
