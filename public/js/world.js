@@ -15,7 +15,8 @@ const VAN_Z = -8;   // Campingbus
 const CAB_X = 16;   // Hütte
 const CAB_Z = -22;
 
-export function buildWorld(root, chapter, withVanModel = false) {
+// models: { van, cabin, trees: [A, B] } aus den Blender-GLB-Dateien, oder null (dann Boxen)
+export function buildWorld(root, chapter, models = null) {
   const colliders = [];   // Hindernisse: { type:'rect', ... } oder { type:'circle', ... }
   const items = [];       // Gegenstände zum Aufheben
   const fixtures = [];    // Fest installierte Dinge: Tür, Versteck, Zündung
@@ -40,7 +41,14 @@ export function buildWorld(root, chapter, withVanModel = false) {
   // Campingbus-Teile: sichtbar nur ohne das Modell aus Blender (Kollision bleibt immer)
   const vanBlock = (...a) => {
     const r = block(...a);
-    if (withVanModel) r.mesh.visible = false;
+    if (models?.van) r.mesh.visible = false;
+    return r;
+  };
+
+  // Hüttenwände: sichtbar nur ohne das Modell aus Blender
+  const cabBlock = (...a) => {
+    const r = block(...a);
+    if (models?.cabin) r.mesh.visible = false;
     return r;
   };
 
@@ -76,11 +84,20 @@ export function buildWorld(root, chapter, withVanModel = false) {
     const x = (rand() - 0.5) * 170, z = (rand() - 0.5) * 170;
     if (safe.some((s) => Math.hypot(x - s.x, z - s.z) < s.r)) continue;
     const s = 0.8 + rand() * 0.9;
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.26 * s, 5 * s, 6), trunkMat);
-    trunk.position.set(x, 2.5 * s, z);
-    const crown = new THREE.Mesh(new THREE.ConeGeometry(1.6 * s, 4.5 * s, 7), leafMat);
-    crown.position.set(x, 5.6 * s, z);
-    root.add(trunk, crown);
+    if (models?.trees?.length) {
+      // Blender-Baum (zwei Varianten), zufällig gedreht und skaliert
+      const t = models.trees[Math.floor(rand() * models.trees.length)].clone();
+      t.position.set(x, 0, z);
+      t.rotation.y = rand() * Math.PI * 2;
+      t.scale.setScalar(s * 1.08);
+      root.add(t);
+    } else {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.26 * s, 5 * s, 6), trunkMat);
+      trunk.position.set(x, 2.5 * s, z);
+      const crown = new THREE.Mesh(new THREE.ConeGeometry(1.6 * s, 4.5 * s, 7), leafMat);
+      crown.position.set(x, 5.6 * s, z);
+      root.add(trunk, crown);
+    }
     colliders.push({ type: 'circle', x, z, r: 0.35 * s });
   }
 
@@ -104,12 +121,12 @@ export function buildWorld(root, chapter, withVanModel = false) {
 
   // ---------- Hütte ----------
   const wallCol = 0x4a3524;
-  block(CAB_X, 0, CAB_Z - 2.6, 6, 2.6, 0.3, wallCol);              // Rückwand
-  block(CAB_X - 3, 0, CAB_Z, 0.3, 2.6, 5, wallCol);                // links
-  block(CAB_X + 3, 0, CAB_Z, 0.3, 2.6, 5, wallCol);                // rechts
-  block(14.25, 0, CAB_Z + 2.5, 2.5, 2.6, 0.3, wallCol);            // Front links
-  block(17.625, 0, CAB_Z + 2.5, 2.75, 2.6, 0.3, wallCol);          // Front rechts
-  block(CAB_X, 2.6, CAB_Z, 6.6, 0.2, 5.6, 0x2b1e14, false);        // Dach
+  cabBlock(CAB_X, 0, CAB_Z - 2.6, 6, 2.6, 0.3, wallCol);              // Rückwand
+  cabBlock(CAB_X - 3, 0, CAB_Z, 0.3, 2.6, 5, wallCol);                // links
+  cabBlock(CAB_X + 3, 0, CAB_Z, 0.3, 2.6, 5, wallCol);                // rechts
+  cabBlock(14.25, 0, CAB_Z + 2.5, 2.5, 2.6, 0.3, wallCol);            // Front links
+  cabBlock(17.625, 0, CAB_Z + 2.5, 2.75, 2.6, 0.3, wallCol);          // Front rechts
+  cabBlock(CAB_X, 2.6, CAB_Z, 6.6, 0.2, 5.6, 0x2b1e14, false);        // Dach
 
   // Tür in der Lücke der Front
   const doorBlock = block(15.875, 0, CAB_Z + 2.5, 0.75, 2.2, 0.12, 0x6b4a2e);
@@ -139,6 +156,7 @@ export function buildWorld(root, chapter, withVanModel = false) {
   return {
     // Kapitel 3: Stelle im Wald, an der ein Licht erscheint (das Ding, das beobachtet)
     vanPos: { x: 0, z: VAN_Z },
+    cabinPos: { x: CAB_X, z: CAB_Z },
     watchSpot: chapter >= 3 ? { x: -22, y: 2.2, z: -24 } : null,
     colliders,
     items,

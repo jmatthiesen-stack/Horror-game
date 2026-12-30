@@ -11,10 +11,29 @@ import { Stalker } from './enemy.js';
 import { Mic } from './mic.js';
 import { Net } from './net.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
 
-// Campingbus aus Blender (blender/make_van.py). Wird geladen, sobald verfügbar.
-let vanModel = null;
-new GLTFLoader().load('/assets/van.glb', (g) => { vanModel = g.scene; }, undefined, () => {});
+// Modelle aus Blender (blender/make_van.py und blender/make_props.py).
+// Fehlt eine Datei, bleiben die einfachen Boxen aus world.js.
+const models = { van: null, cabin: null, trees: null };
+const loader = new GLTFLoader();
+const loadGltf = (url) => new Promise((res) => loader.load(url, (g) => res(g.scene), undefined, () => res(null)));
+const modelsReady = Promise.all([
+  loadGltf('/assets/van.glb'),
+  loadGltf('/assets/cabin.glb'),
+  loadGltf('/assets/trees.glb'),
+]).then(([van, cabin, treeScene]) => {
+  models.van = van;
+  models.cabin = cabin;
+  if (treeScene) {
+    const a = treeScene.getObjectByName('Kiefer_A'), b = treeScene.getObjectByName('Kiefer_B');
+    if (a && b) models.trees = [a, b];
+  }
+});
+// Gesamtes Modell-Paket nur dann benutzen, wenn alles geladen ist (sonst alle Boxen, damit alle Clients gleich aussehen)
+const loadedModels = () => (models.van && models.cabin && models.trees ? models : null);
 
 const FLY_SEC = 16; // Länge des Kameraflugs zu Beginn jedes Kapitels
 
@@ -34,12 +53,33 @@ const KEYMAP = {
 const SETTINGS_KEY = 'bw.settings';
 function loadSettings() {
   try {
-    return { sens: 1, subs: true, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
+    return { sens: 1, subs: true, blur: true, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
   } catch {
-    return { sens: 1, subs: true };
+    return { sens: 1, subs: true, blur: true };
   }
 }
 const settings = loadSettings();
+let composer = null;
+let blurPass = null;
+const lastCamPos = new THREE.Vector3();
+const lastCamQuat = new THREE.Quaternion();
+let blurAmt = 0;
+
+// Rendert ein Bild; die Unschärfe folgt der Geschwindigkeit der Kamera (Gehen, Rennen, Umsehen, Flug)
+function renderFrame(dt) {
+  let target = 0;
+  if (settings.blur && dt > 0) {
+    const move = camera.position.distanceTo(lastCamPos) / dt;   // Meter pro Sekunde
+    const turn = camera.quaternion.angleTo(lastCamQuat) / dt;   // Radiant pro Sekunde
+    target = Math.min(0.85, move * 0.05 + turn * 0.12);
+  }
+  lastCamPos.copy(camera.position);
+  lastCamQuat.copy(camera.quaternion);
+  blurAmt += (target - blurAmt) * 0.2;
+  blurPass.enabled = settings.blur;
+  blurPass.uniforms['damp'].value = blurAmt;
+  composer.render();
+}
 function saveSettings() {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -104,6 +144,13 @@ function initThree() {
   moon.position.set(-30, 60, 20);
   scene.add(moon);
 
+  // Bewegungsunschärfe: Nachleuchten der letzten Bilder, je schneller man sich bewegt
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  blurPass = new AfterimagePass(0);
+  blurPass.enabled = settings.blur;
+  composer.addPass(blurPass);
+
   root = new THREE.Group();
   scene.add(root);
   player = new Player(camera);
@@ -112,6 +159,7 @@ function initThree() {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight, false);
+    composer.setSize(window.innerWidth, window.innerHeight);
   });
 }
 
@@ -180,6 +228,10 @@ function initUI() {
   };
   $('server').onchange = () => {
     settings.server = $('server').value.trim();
+    saveSettings();
+  };
+  $('blur').onchange = () => {
+    settings.blur = $('blur').checked;
     saveSettings();
   };
   $('subs').onchange = () => {
@@ -317,6 +369,7 @@ function openSettings() {
   $('sens').value = settings.sens;
   $('sensVal').textContent = settings.sens.toFixed(1);
   $('subs').checked = settings.subs;
+  $('blur').checked = settings.blur;
   $('server').value = settings.server || '';
   setMsg('micMsg', '');
 }
@@ -507,11 +560,15 @@ function startGame(chapter) {
   game.enemyTimer = 0;
   root.clear();
 
-  game.world = buildWorld(root, chapter, !!vanModel);
-  if (vanModel) {
-    const van = vanModel.clone();
+  const useModels = loadedModels();
+  game.world = buildWorld(root, chapter, useModels);
+  if (useModels) {
+    const van = useModels.van.clone();
     van.position.set(game.world.vanPos.x, 0, game.world.vanPos.z);
     root.add(van);
+    const cabin = useModels.cabin.clone();
+    cabin.position.set(game.world.cabinPos.x, 0, game.world.cabinPos.z);
+    root.add(cabin);
   }
   game.enemy = new Stalker(root, game.world.enemySpawn.x, game.world.enemySpawn.z, game.world.enemyHome);
   player.reset(game.world.spawn);
@@ -848,7 +905,7 @@ function loop(now) {
   last = now;
   if (game.active && game.cine) updateFlyover(dt);
   else if (game.active && !game.paused) tick(dt);
-  if (game.active) renderer.render(scene, camera);
+  if (game.active) renderFrame(dt);
 }
 
 // Prüft, ob es auf GitHub eine neuere Version gibt, und zeigt dann einen Hinweis im Menü
