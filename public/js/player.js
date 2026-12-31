@@ -140,8 +140,12 @@ export class Player {
       const dz = -mx * s + mz * c;
       this.pos.x += dx * speed * dt;
       pushOut(this.pos, colliders, PLAYER_RADIUS);
+      this.pos.x = Math.max(-90, Math.min(90, this.pos.x));
+      this.pos.z = Math.max(-90, Math.min(90, this.pos.z));
       this.pos.z += dz * speed * dt;
       pushOut(this.pos, colliders, PLAYER_RADIUS);
+      this.pos.x = Math.max(-90, Math.min(90, this.pos.x));
+      this.pos.z = Math.max(-90, Math.min(90, this.pos.z));
     }
 
     // Lärm: Schritte, Rennen, Gepäck – und Stimme (Mikrofon oder Taste V)

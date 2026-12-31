@@ -2,6 +2,11 @@
 // say: Untertitel · watch: Sekunden, in denen das Licht im Wald leuchtet
 // noise: der Gegner wird zu einem Geräusch gelockt (nur Host) · end: das Kapitel ist danach zu Ende (nur Host)
 export const SCRIPTS = {
+  // Kapitel 2 · Ankunft: Ziel und Laptop
+  2: [
+    { at: 40, say: 'Im Bus liegt der Schlüssel. Mit ihm öffnest du später die Tür der Hütte.' },
+    { at: 90, say: 'In der Hütte liegt ein Laptop auf der Liege. Vielleicht findest du darauf etwas über den Wald.' },
+  ],
   3: [
     { at: 1, say: 'Es wird dunkel. Die Hütte ist euer Ziel. Die Tür ist verschlossen.' },
     { at: 14, say: 'Zwischen den Bäumen leuchtet kurz ein Licht. Dann ist es wieder weg.', watch: 4 },
@@ -11,7 +16,7 @@ export const SCRIPTS = {
   ],
   // Kapitel 4 · Szene 7: Lukas erzählt die Legende in der Küche
   4: [
-    { at: 1, say: 'Die Küche. Lukas hat die Nacht wach verbracht. Er sitzt am Tisch und sieht dich an.' },
+    { at: 1, say: 'Geh zur Hütte. Lukas wartet dort in der Küche. Er hat die Nacht wach verbracht.' },
     { at: 10, say: 'Lukas: Mein Großvater hat mir als Kind immer dieselbe Geschichte erzählt. Förster Edmund Roth.' },
     { at: 22, say: 'Lukas: Er erschoss eine weiße Hirschkuh an der Quelle. Am nächsten Morgen fand man ihn tot, die Augen offen.' },
     { at: 36, say: 'Lukas: Wer ein Tier des Waldes tötet und es liegen lässt, wird gezeichnet. Der Gezeichnete hört das Wesen ab der dritten Nacht.' },
@@ -35,7 +40,7 @@ export const SCRIPTS = {
   ],
   // Kapitel 5 · Szene 9: die Nacht im Haus, der Wächter ist da
   5: [
-    { at: 1, say: 'Das Haus ist verriegelt, der Generator läuft. Lukas sitzt am Kamin und schaut auf die Tür.' },
+    { at: 1, say: 'Geh zur Hütte. Das Haus ist verriegelt, der Generator läuft. Lukas sitzt am Kamin.' },
     { at: 14, say: 'Schritte auf der Veranda. Sie gehen um das Haus herum und halten an jedem Fenster.' },
     { at: 28, say: 'Lukas flüstert: Er hat den Weg gefunden. Er kennt jetzt das Haus.', noise: true },
     { at: 40, say: 'Ein Gesicht in der Fensterscheibe. Nur eine Sekunde. Äste auf dem Kopf.', watch: 2 },
@@ -53,6 +58,7 @@ export const SCRIPTS = {
     { at: 30, say: 'Der Weg zur Quelle. Am Steinbecken liegt Lukas, bewusstlos. Der Hirsch steht auf dem Felsen.', watch: 3 },
     { at: 46, say: 'Sprich an der Quelle den Namen des Tieres aus. Der Nebel steigt.' },
     { at: 58, say: 'Der Hirsch neigt den Kopf und geht in den Wald. Lukas öffnet die Augen.' },
-    { at: 70, say: 'Lukas: Es hat gereicht. Eine Nachricht von Mama: Gute Fahrt. Ich bin froh, dass du lebst.', end: true },
+    { at: 70, say: 'Lukas: Es hat gereicht. Eine Nachricht von Mama: Gute Fahrt. Ich bin froh, dass du lebst.' },
+    { at: 84, end: true },
   ],
 };

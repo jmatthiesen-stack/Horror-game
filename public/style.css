@@ -317,3 +317,5 @@ select {
 }
 .lp-shake { animation: lpShake 0.35s; }
 @keyframes lpShake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+input[type=range] { accent-color: #c0392b; }

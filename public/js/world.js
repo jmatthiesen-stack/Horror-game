@@ -116,7 +116,7 @@ export function buildWorld(root, chapter, models = null) {
   item('key', -1.7, 0.8, VAN_Z + 0.4, 0.2, 0.03, 0.08, 0xc9a13a);
 
   // Feste Stellen
-  fixture('ignition', -1.5, VAN_Z - 1.2, { label: 'Motor starten' });
+  if (chapter === 2) fixture('ignition', -1.5, VAN_Z - 1.2, { label: 'Motor starten' });
   fixture('hide', 0.4, VAN_Z + 1.6, { label: 'im Van' });
 
   // ---------- Hütte ----------

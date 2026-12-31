@@ -2,6 +2,24 @@ import * as THREE from 'three';
 import { pushOut } from './player.js';
 
 const HEAR_RANGE = 22;   // Hörweite in Metern bei Lautstärke 1
+// Prüft, ob zwischen zwei Punkten ein Hindernis liegt (Abtasten entlang der Strecke)
+function sightBlocked(ax, az, bx, bz, colliders) {
+  if (!colliders) return false;
+  const d = Math.hypot(bx - ax, bz - az);
+  const steps = Math.max(1, Math.ceil(d / 0.5));
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+    for (const c of colliders) {
+      if (c.type === 'circle') {
+        if (Math.hypot(x - c.x, z - c.z) < c.r) return true;
+      } else if (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 const SEE_RANGE = 7;     // Sichtweite aus der Nähe (nicht geduckt)
 const FLASH_RANGE = 22;  // Im Lichtkegel der Taschenlampe wird man auch aus der Ferne gesehen
 const CATCH_RANGE = 1.3; // Abstand, ab dem man gefunden wird
@@ -64,8 +82,9 @@ export class Stalker {
 
       // Richtung vom Spieler zum Gegner
       const toMeX = -dx / d, toMeZ = -dz / d;
-      let spotted = d < SEE_RANGE && !h.crouch;
-      if (!spotted && h.flashOn && d < FLASH_RANGE && toMeX * h.fx + toMeZ * h.fz > 0.985) {
+      const walled = sightBlocked(this.x, this.z, h.x, h.z, colliders);
+      let spotted = d < SEE_RANGE && !h.crouch && !walled;
+      if (!spotted && !walled && h.flashOn && d < FLASH_RANGE && toMeX * h.fx + toMeZ * h.fz > 0.985) {
         spotted = true; // im Lichtkegel
       }
       if (spotted) {
@@ -100,6 +119,14 @@ export class Stalker {
     } else if (this.state === 'investigate') {
       goal = this.goal;
       speed = 2.0;
+      // Kommt er nicht an (z. B. Ziel hinter einer Wand), gibt er nach 12 s auf
+      this.investT = (this.investT || 0) + dt;
+      if (this.investT > 12) {
+        this.investT = 0;
+        this.state = 'wander';
+        this.pickWander();
+        goal = this.wanderGoal;
+      }
       if (!goal || Math.hypot(goal.x - this.x, goal.z - this.z) < 1.2) {
         this.state = 'wander';
         this.pickWander();

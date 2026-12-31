@@ -37,7 +37,7 @@ function createWindow() {
   });
   // Links (z. B. der Update-Hinweis) im Browser öffnen, nicht im Spielfenster
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (/^https?:\/\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
   Menu.setApplicationMenu(null);

@@ -177,8 +177,8 @@ function initThree() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x05070a);
-  scene.fog = new THREE.Fog(0x05070a, 8, 50);
+  scene.background = new THREE.Color(0x0c131c);
+  scene.fog = new THREE.Fog(0x0c131c, 8, 50); // etwas heller als Schwarz, damit der Wald Tiefe hat
 
   camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 200);
   scene.add(camera); // Kamera muss im Szenegraph sein, damit die Taschenlampe an ihr hängt
@@ -839,7 +839,7 @@ function runScript(dt) {
   if (s) {
     while (s.idx < s.events.length && game.elapsed >= s.events[s.idx].at) {
       const ev = s.events[s.idx++];
-      if (ev.say) say(ev.say, 6);
+      if (ev.say) say(ev.say, Math.max(6, ev.say.length / 14)); // Lesezeit nach Länge
       if (ev.watch) game.watchT = ev.watch;
       if (ev.end && isHost()) {
         // Letzter Schritt des Skripts: Kapitel ist beendet
