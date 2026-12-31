@@ -101,7 +101,7 @@ code { font-size: 13px; color: #d7a0a0; word-break: break-all; }
 .intro-text .hint { font-size: 14px; opacity: .6; margin-top: 18px; }
 
 /* ---------- Spiel-Oberfläche ---------- */
-#hud { position: fixed; inset: 0; z-index: 2; pointer-events: none; font-size: 14px; }
+#hud { position: fixed; inset: 0; z-index: 2; pointer-events: none; font-size: 14px; background: radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, .5)); }
 #vignette {
   position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s;
   background: radial-gradient(ellipse at center, transparent 45%, rgba(120, 0, 0, .85));

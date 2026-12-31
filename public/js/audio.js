@@ -3,6 +3,7 @@
 // audioInit beim ersten Klick oder Tastendruck aufgerufen.
 let ctx = null, master = null, musicBus = null, fxBus = null, noiseBuf = null;
 let levels = { master: 0.8, music: 0.7, effects: 0.8 };
+let heart = { level: 0, next: 0 }; // Herzschlag: Stärke 0..1 und nächster Schlag
 
 function applyLevels() {
   if (!master) return;
@@ -50,6 +51,36 @@ function build() {
   wind.start();
   lfo.start();
   applyLevels();
+  setInterval(heartTick, 50);
+}
+
+// Herzschlag: je näher der Wächter, desto schneller und lauter
+function heartTick() {
+  if (!ctx || ctx.state !== 'running' || heart.level <= 0.02) return;
+  const t = ctx.currentTime;
+  if (t < heart.next) return;
+  const lvl = heart.level;
+  heart.next = t + 1.25 - 0.75 * lvl;
+  const vol = 0.12 + 0.6 * lvl;
+  for (const [at, gain] of [[0, 1], [0.22, 0.6]]) { // zwei Schläge: lub-dub
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(70, t + at);
+    o.frequency.exponentialRampToValueAtTime(40, t + at + 0.15);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t + at);
+    g.gain.exponentialRampToValueAtTime(vol * gain, t + at + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.18);
+    o.connect(g);
+    g.connect(fxBus);
+    o.start(t + at);
+    o.stop(t + at + 0.2);
+  }
+}
+
+// Stärke des Herzschlags setzen (0 = aus)
+export function audioHeart(level) {
+  heart.level = Math.max(0, Math.min(1, level));
 }
 
 // Beim ersten Klick: Kontext anlegen oder fortsetzen

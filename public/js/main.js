@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { CHAPTERS, isUnlocked, completeChapter } from './chapters.js';
 import { buildWorld } from './world.js';
-import { audioInit, audioLevels, audioSound } from './audio.js';
+import { audioInit, audioLevels, audioSound, audioHeart } from './audio.js';
+import { Rain } from './rain.js';
+let rain = null;
 import { SCRIPTS } from './script.js';
 
 const APP_VERSION = '0.2.0';
@@ -71,7 +73,7 @@ const QUALITY = {
   mittel: { pixel: 1.25, blur: true, models: true, fog: [8, 42] },
   kartoffel: { pixel: 0.5, blur: false, models: false, fog: [5, 26] },
 };
-const DEFAULT_SETTINGS = { sens: 1, subs: true, blur: true, bright: 1, quality: 'hoch', server: '', master: 0.8, music: 0.7, effects: 0.8, invert: false };
+const DEFAULT_SETTINGS = { sens: 1, subs: true, blur: true, bright: 1, quality: 'hoch', server: '', master: 0.8, music: 0.7, effects: 0.8, invert: false, subSize: 'normal' };
 const qual = () => QUALITY[settings.quality] || QUALITY.hoch;
 
 function loadSettings() {
@@ -91,6 +93,7 @@ let blurAmt = 0;
 // Helligkeit und Grafikstufe anwenden (auch während des Spiels)
 function applyDisplay() {
   document.body.style.filter = `brightness(${settings.bright})`;
+  $('subtitle').style.fontSize = settings.subSize === 'gross' ? '26px' : '';
   if (!renderer) return;
   const q = qual();
   const pr = Math.min(window.devicePixelRatio, q.pixel);
@@ -106,6 +109,10 @@ function applyDisplay() {
 
 // Rendert ein Bild; die Unschärfe folgt der Geschwindigkeit der Kamera (Gehen, Rennen, Umsehen, Flug)
 function renderFrame(dt) {
+  if (rain) {
+    rain.mesh.visible = !!qual().models; // bei Kartoffelgrafik aus
+    if (rain.mesh.visible && dt > 0) rain.update(dt, camera.position);
+  }
   let target = 0;
   if (settings.blur && qual().blur && dt > 0) {
     const move = camera.position.distanceTo(lastCamPos) / dt;   // Meter pro Sekunde
@@ -190,6 +197,7 @@ function initThree() {
   const moon = new THREE.DirectionalLight(0x8aa0c8, 0.5);
   moon.position.set(-30, 60, 20);
   scene.add(moon);
+  rain = new Rain(scene);
   // Sichtbarer Mond am Himmel (ohne Nebel, damit er nicht im Dunst verschwindet)
   const moonDisc = new THREE.Mesh(
     new THREE.SphereGeometry(4, 24, 16),
@@ -291,6 +299,11 @@ function initUI() {
       saveSettings();
     };
   }
+  $('subSize').onchange = () => {
+    settings.subSize = $('subSize').value;
+    applyDisplay();
+    saveSettings();
+  };
   $('invert').onchange = () => {
     settings.invert = $('invert').value === '1';
     saveSettings();
@@ -550,6 +563,7 @@ function openSettings() {
     $(key + 'Val').textContent = Math.round(settings[key] * 100) + ' %';
   }
   $('invert').value = settings.invert ? '1' : '0';
+  $('subSize').value = settings.subSize;
   $('tab-steuerung').classList.add('hidden');
   $('server').value = settings.server || '';
   setMsg('micMsg', '');
@@ -836,6 +850,7 @@ function endFlyover() {
 }
 
 function exitGame(keepNet) {
+  audioHeart(0);
   game.choice = null;
   game.endingT = 0;
   hideChoiceUI();
@@ -1233,6 +1248,11 @@ function updateHud(micLevel) {
 // Eine Simulationsrunde
 function tick(dt) {
   game.elapsed += dt;
+  const en = game.enemy;
+  if (en) {
+    const d = Math.hypot(en.x - player.pos.x, en.z - player.pos.z);
+    audioHeart(1 - (d - 3) / 12); // ab etwa 15 m leise, ab 3 m laut
+  }
   const micLevel = mic.update();
 
   player.update(dt, input, game.world.colliders, micLevel);

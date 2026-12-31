@@ -29,10 +29,24 @@ export class Stalker {
   constructor(parent, x, z, home) {
     this.group = new THREE.Group();
     const dark = new THREE.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 1 });
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.6, 8), dark);
-    body.position.y = 0.85;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), dark);
-    head.position.y = 1.8;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 2.1, 8), dark);
+    body.position.y = 1.05;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), dark);
+    head.position.set(0, 2.25, 0.04);
+    // Geweih: zwei Stangen mit Enden, aus Rinde-Braun
+    const bark = new THREE.MeshStandardMaterial({ color: 0x2a2117, roughness: 1 });
+    for (const side of [-1, 1]) {
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.95, 6), bark);
+      beam.position.set(side * 0.2, 0.5, 0);
+      beam.rotation.z = -side * 0.4;
+      head.add(beam);
+      for (const [y, x] of [[0.25, 0.42], [0.5, 0.5]]) {
+        const tine = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.4, 5), bark);
+        tine.position.set(side * x, y, 0);
+        tine.rotation.z = side * 0.9;
+        head.add(tine);
+      }
+    }
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
     for (const ex of [-0.07, 0.07]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), eyeMat);
