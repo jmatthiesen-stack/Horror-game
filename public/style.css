@@ -65,12 +65,6 @@ code { font-size: 13px; color: #d7a0a0; word-break: break-all; }
 .t-small { font-size: 22px; letter-spacing: .12em; color: #d8d8d8; font-weight: 600; }
 .t-big { font-size: 64px; color: #e6e6e6; text-shadow: 0 0 18px #000; }
 .t-red { font-size: 70px; color: #a51b1b; text-shadow: 0 0 18px #000; }
-.menu-nav { display: flex; flex-direction: column; align-items: flex-start; }
-.menu-nav button {
-  width: 300px; margin: 2px 0; padding: 8px 12px; text-align: left;
-  background: transparent; border: none; font-size: 22px; color: #cfcfcf;
-}
-.menu-nav button:hover { background: linear-gradient(90deg, #7a0d0d 0%, transparent 100%); color: #fff; }
 .menu .msg { text-align: left; margin-top: 18px; }
 
 /* ---------- Kapitelauswahl ---------- */
@@ -167,7 +161,7 @@ code { font-size: 13px; color: #d7a0a0; word-break: break-all; }
 .update-banner:hover { background: rgba(110, 20, 20, 0.7); }
 
 /* ---------- Hauptmenü im Stil des Konzeptbildes ---------- */
-/* Die Bühne hat genau das Seitenverhältnis des Bildes; Knöpfe und Schrift skalieren mit. */
+/* Hauptmenü: Key Art als 16:9-Bühne, die Knöpfe liegen über den Zeilen des Bildes */
 .menu {
   background: #000; padding: 0; overflow: hidden;
   justify-content: center; align-items: center;
@@ -175,33 +169,46 @@ code { font-size: 13px; color: #d7a0a0; word-break: break-all; }
 }
 .menu-stage {
   position: relative; container-type: inline-size;
-  width: min(100vw, calc(100vh * 948 / 407));
-  aspect-ratio: 948 / 407;
-  background: #000 url('/assets/menu.jpg') center / 100% 100% no-repeat;
+  width: min(100vw, calc(100vh * 1672 / 941));
+  aspect-ratio: 1672 / 941;
+  background: #000 url('/assets/menu-keyart.jpg') center / 100% 100% no-repeat;
 }
 .menu-nav { position: absolute; inset: 0; }
 .menu-nav button {
-  position: absolute; left: 5.5%; width: 24.3%; height: 7.4%;
-  margin: 0; padding: 0; border: 0; border-radius: 0;
+  position: absolute; left: 6.4%; width: 24%; height: 5%;
+  margin: 0; padding: 0 0 0 2.6%; border: 0; border-radius: 0;
+  display: flex; align-items: center;
   background: transparent; color: transparent; text-align: left;
-  font: inherit; cursor: pointer;
+  font: inherit; cursor: pointer; overflow: hidden;
+  transition: background .25s ease, box-shadow .25s ease, transform .25s ease;
 }
-.menu-nav .m1 { top: 56.5%; }
-.menu-nav .m2 { top: 64.1%; }
-.menu-nav .m3 { top: 71.5%; }
-.menu-nav .m4 { top: 79.1%; }
+/* goldener Pfeil und Lichtleiste bei Auswahl */
+.menu-nav button::before {
+  content: '▶'; position: absolute; left: 2%; top: 50%;
+  transform: translateY(-50%) scale(0.6); opacity: 0;
+  color: #f3d9a0; font-size: 1.05cqw; text-shadow: 0 0 10px rgba(243, 217, 160, 0.8);
+  transition: opacity .2s ease, transform .2s ease;
+}
 .menu-nav button:hover,
 .menu-nav button:focus-visible {
-  background: linear-gradient(90deg, rgba(150, 20, 20, 0.75) 0%, rgba(150, 20, 20, 0) 100%);
-  outline: none;
+  background: linear-gradient(90deg, rgba(222, 170, 80, 0.42) 0%, rgba(222, 170, 80, 0.13) 55%, rgba(222, 170, 80, 0) 100%);
+  box-shadow: inset 2px 0 0 #f0c674;
+  outline: none; transform: translateX(0.6%);
 }
-/* Mehrspieler steht nicht im Bild: eigener Knopf darunter, gleicher Stil */
-.menu-nav .m5 {
-  top: 86.7%; height: 7.4%; width: 24.3%;
-  color: #bdbdbd; font-size: 1.65cqw; letter-spacing: 0.04em;
-  left: calc(5.5% + 12px); padding: 0; box-sizing: border-box;
+.menu-nav button:hover::before,
+.menu-nav button:focus-visible::before { opacity: 1; transform: translateY(-50%) scale(1); }
+.menu-nav .m1 { top: 45.3%; }
+.menu-nav .m2 { top: 50.8%; }
+.menu-nav .m3 { top: 56.5%; }
+.menu-nav .m4 { top: 62.1%; }
+.menu-nav .m5 { top: 67.6%; }
+.menu-nav .m6 { top: 73.2%; }
+/* Mehrspieler steht nicht im Bild: eigener Knopf darunter, gleiche Schrift */
+.menu-nav .m7 {
+  top: 81.5%; color: #d8ccb4; font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.55cqw; letter-spacing: 0.04em; text-shadow: 0 1px 8px #000;
 }
-.menu-nav .m5:hover { color: #fff; }
+.menu-nav .m7:hover { color: #fff; }
 .menu-foot {
   position: absolute; left: 16px; bottom: 12px; right: 16px;
   display: flex; flex-direction: column; gap: 6px; align-items: flex-start;
@@ -272,12 +279,6 @@ select {
 }
 @keyframes fogDrift { from { transform: translateX(-4%); } to { transform: translateX(4%); } }
 .menu-stage { transition: transform 0.5s ease-out; }
-.menu-nav button:focus { outline: none; }
-.menu-nav button:hover,
-.menu-nav button:focus {
-  box-shadow: inset 3px 0 0 #c0392b;
-}
-.menu-nav button:focus-visible { box-shadow: inset 3px 0 0 #e74c3c, 0 0 14px rgba(192, 57, 43, 0.35); }
 
 /* ---------- Laptop von Jonas ---------- */
 #laptop {
@@ -334,3 +335,72 @@ input[type=range] { accent-color: #c0392b; }
 }
 #endingBox h2 { font-weight: 500; letter-spacing: 0.08em; margin: 0 0 16px; }
 #endingBox p { max-width: 640px; line-height: 1.5; color: #b8c3d0; white-space: pre-line; }
+
+/* ---------- Einstellungen: gemaltes Bild als Bühne, Regler auf den Zeilen ---------- */
+#settings.screen { padding: 0; background: #05070a; overflow: hidden; }
+.settings-stage {
+  position: relative; container-type: inline-size;
+  width: min(100vw, calc(100vh * 1672 / 941)); aspect-ratio: 1672 / 941;
+  background: #05070a url('/assets/settings-bg.jpg') center / 100% 100% no-repeat;
+}
+#settings h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }
+.ctl { position: absolute; display: flex; align-items: center; gap: 0.6cqw; }
+.ctl-quality { left: 50.6%; top: 30.6%; width: 15.8%; height: 3.6%; }
+.ctl-sens { left: 50.4%; top: 49%; width: 13.2%; height: 2.6%; }
+.ctl-bright { left: 50.4%; top: 58.6%; width: 13.2%; height: 2.6%; }
+#settings select {
+  width: 100%; height: 100%; margin: 0; padding: 0 0.6cqw;
+  background: #1a120b; color: #f0e4c8; border: 1px solid #6b4c2a; border-radius: 2px;
+  font-family: Georgia, 'Times New Roman', serif; font-size: 1.35cqw;
+}
+#settings input[type=range] { width: 100%; accent-color: #d6a85a; margin: 0; }
+/* Wertanzeige deckt die gemalte Zahl ab */
+#settings .val {
+  position: absolute; left: 111%; top: 50%; transform: translateY(-50%);
+  width: 4.6cqw; padding: 0.2cqw 0; text-align: center; background: #1a110a;
+  font-family: Georgia, 'Times New Roman', serif; font-size: 1.35cqw; color: #f0e4c8;
+}
+.ctl-sens, .ctl-bright { overflow: visible; background: #1a110a; padding: 0 0.6cqw; border: 1px solid #6b4c2a; border-radius: 2px; }
+/* unsichtbarer Knopf auf der gemalten Zeile "Steuerung" */
+.hit {
+  position: absolute; margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: transparent; color: transparent; font-size: 1px; cursor: pointer;
+  transition: background .25s ease, box-shadow .25s ease;
+}
+.hit-more { left: 20%; top: 46.4%; width: 17%; height: 6.2%; }
+.hit:hover, .hit:focus-visible {
+  background: linear-gradient(90deg, rgba(222, 170, 80, 0.42) 0%, rgba(222, 170, 80, 0) 100%);
+  box-shadow: inset 2px 0 0 #f0c674; outline: none;
+}
+/* Kärtchen mit den übrigen Optionen */
+#settings .card {
+  position: absolute; left: 47%; top: 28%; width: 38%; padding: 1.4cqw 1.6cqw;
+  background: linear-gradient(180deg, #1a110a, #0e0905);
+  border: 1px solid rgba(214, 168, 90, 0.45); box-shadow: 0 0 2.5cqw rgba(0, 0, 0, 0.7);
+  display: flex; flex-direction: column; gap: 0.9cqw;
+  font-family: Georgia, 'Times New Roman', serif; color: #eadfc8; font-size: 1.3cqw;
+}
+#settings .card label { margin: 0; color: #eadfc8; font-size: 1.3cqw; }
+#settings .card label.check { display: flex; align-items: center; gap: 0.8cqw; }
+#settings .card input[type=checkbox] { accent-color: #d6a85a; width: 1.2cqw; height: 1.2cqw; margin: 0; }
+#settings .card input[type=text] {
+  width: 100%; margin: 0.4cqw 0 0; padding: 0.5cqw; background: #120c07; color: #f0e4c8;
+  border: 1px solid #6b4c2a; font-size: 1.2cqw; font-family: inherit;
+}
+#settings .card .sub { color: #c9b898; font-size: 1.05cqw; margin: 0; text-align: left; opacity: 0.85; }
+#settings .card button#btnMic {
+  width: auto; margin: 0; padding: 0.5cqw 1.2cqw; align-self: flex-start;
+  background: rgba(20, 13, 7, 0.8); color: #f0e4c8; border: 1px solid #8a6434; border-radius: 2px; font-size: 1.25cqw;
+}
+#settings .card button#btnMic:hover { background: rgba(120, 80, 30, 0.45); }
+#settings .card .msg { text-align: left; font-size: 1.1cqw; margin: 0; }
+.settings-back {
+  position: absolute; left: 18.5%; top: 78.5%; width: 13%; height: 6%;
+  margin: 0; padding: 0 0 0 1.2cqw; border: 0; border-radius: 0; background: transparent; color: transparent;
+  display: flex; align-items: center; font-size: 1.5cqw;
+  transition: background .25s ease, box-shadow .25s ease;
+}
+.settings-back:hover, .settings-back:focus-visible {
+  background: linear-gradient(90deg, rgba(222, 170, 80, 0.42) 0%, rgba(222, 170, 80, 0) 100%);
+  box-shadow: inset 2px 0 0 #f0c674; outline: none;
+}

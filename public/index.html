@@ -20,11 +20,13 @@
     <div class="menu-stage" id="menuStage">
       <!-- Titel und Schild sind im Hintergrundbild. Die Knöpfe liegen über den Schrift-Zeilen. -->
       <nav class="menu-nav">
-        <button id="btnNew" class="m1" aria-label="Neues Spiel"></button>
-        <button id="btnSettings" class="m2" aria-label="Einstellungen"></button>
-        <button id="btnCredits" class="m3" aria-label="Credits"></button>
-        <button id="btnExit" class="m4" aria-label="Beenden"></button>
-        <button id="btnMulti" class="m5">Mehrspieler</button>
+        <button id="btnNew" class="m1" aria-label="Neues Spiel">Neues Spiel</button>
+        <button id="btnContinue" class="m2" aria-label="Fortsetzen">Fortsetzen</button>
+        <button id="btnLoad" class="m3" aria-label="Laden">Laden</button>
+        <button id="btnSettings" class="m4" aria-label="Einstellungen">Einstellungen</button>
+        <button id="btnCredits" class="m5" aria-label="Extras">Extras</button>
+        <button id="btnExit" class="m6" aria-label="Beenden">Beenden</button>
+        <button id="btnMulti" class="m7">Mehrspieler</button>
       </nav>
     </div>
     <div class="menu-foot">
@@ -82,40 +84,40 @@
 
   <!-- Einstellungen -->
   <section id="settings" class="screen hidden">
-    <h1>Einstellungen</h1>
-    <div class="tabs" role="tablist">
-      <button class="tab sel" data-tab="tab-grafik" role="tab">Grafik</button>
-      <button class="tab" data-tab="tab-steuerung" role="tab">Steuerung &amp; Ton</button>
-    </div>
+    <div class="settings-stage">
+      <h1>Einstellungen</h1>
 
-    <div class="panel" id="tab-grafik">
-      <label>Helligkeit <span id="brightVal"></span>
-        <input id="bright" type="range" min="0.6" max="1.6" step="0.05" />
-      </label>
-      <label>Grafikqualität
-        <select id="quality">
+      <!-- Regler sitzen genau auf den gemalten Zeilen des Bildes -->
+      <div class="ctl ctl-quality">
+        <select id="quality" aria-label="Grafikqualität">
           <option value="hoch">Hoch (Standard)</option>
           <option value="mittel">Mittel</option>
           <option value="kartoffel">Kartoffelgrafik</option>
         </select>
-      </label>
-      <label class="check"><input id="blur" type="checkbox" /> Bewegungsunschärfe</label>
-      <p class="sub small">Auflösung und Helligkeit wirken sofort. Die 3D-Modelle (Bäume, Hütte, Bus) wechseln beim nächsten Kapitel.</p>
-    </div>
+      </div>
+      <div class="ctl ctl-sens">
+        <input id="sens" type="range" min="0.3" max="2.5" step="0.1" aria-label="Mausempfindlichkeit" />
+        <span id="sensVal" class="val"></span>
+      </div>
+      <div class="ctl ctl-bright">
+        <input id="bright" type="range" min="0.6" max="1.6" step="0.05" aria-label="Helligkeit" />
+        <span id="brightVal" class="val"></span>
+      </div>
 
-    <div class="panel hidden" id="tab-steuerung">
-      <label>Mausempfindlichkeit <span id="sensVal"></span>
-        <input id="sens" type="range" min="0.3" max="2.5" step="0.1" />
-      </label>
-      <label>Server für Mehrspieler <span class="sub small">(leer = dieses Programm)</span>
-        <input id="server" type="text" placeholder="http://192.168.0.10:8787" />
-      </label>
-      <label class="check"><input id="subs" type="checkbox" /> Untertitel anzeigen</label>
-      <button id="btnMic">Mikrofon aktivieren</button>
-      <p id="micMsg" class="msg"></p>
-    </div>
+      <!-- Unsichtbarer Knopf über der gemalten Zeile "Steuerung" -->
+      <button id="btnMore" class="hit hit-more" aria-label="Steuerung und Ton">Steuerung &amp; Ton</button>
+      <div id="tab-steuerung" class="card hidden">
+        <label class="check"><input id="blur" type="checkbox" /> Bewegungsunschärfe</label>
+        <label class="check"><input id="subs" type="checkbox" /> Untertitel anzeigen</label>
+        <label>Server für Mehrspieler <span class="sub small">(leer = dieses Programm)</span>
+          <input id="server" type="text" placeholder="http://192.168.0.10:8787" />
+        </label>
+        <button id="btnMic">Mikrofon aktivieren</button>
+        <p id="micMsg" class="msg"></p>
+      </div>
 
-    <button id="btnBackSettings" class="ghost">Zurück</button>
+      <button id="btnBackSettings" class="settings-back">Zurück</button>
+    </div>
   </section>
 
   <!-- Credits -->

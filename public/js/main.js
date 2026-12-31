@@ -226,8 +226,11 @@ function initUI() {
 
   // ----- Hauptmenü -----
   $('btnNew').onclick = () => goFromMenu(MENU_CAM.newGame, openChapterSelect);
+  $('btnContinue').onclick = () => goFromMenu(MENU_CAM.newGame, openChapterSelect);
+  $('btnLoad').onclick = () => setMsg('menuMsg', 'Kein eigener Speicherstand nötig: Der Fortschritt wird automatisch gespeichert, freigeschaltete Kapitel bleiben erhalten.');
   $('btnMulti').onclick = () => goFromMenu(MENU_CAM.multi, () => { setMsg('multiMsg', ''); showScreen('multi'); });
   $('btnSettings').onclick = () => goFromMenu(MENU_CAM.settings, openSettings);
+  $('btnMore').onclick = () => $('tab-steuerung').classList.toggle('hidden');
   $('btnCredits').onclick = () => goFromMenu(MENU_CAM.credits, () => showScreen('credits'));
   $('btnExit').onclick = () => {
     if (window.desktop) window.desktop.quit();
@@ -429,8 +432,8 @@ function showScreen(name) {
 // Kamerafahrten im Hauptmenü: dasselbe Bild, nur Zoom und Verschiebung (kein neues Bild)
 // origin: Punkt im Bild, auf den die Kamera zufährt. Beim Neuen Spiel ist das der Fluchtpunkt der Straße.
 const MENU_CAM = {
-  newGame: { origin: '52% 79%', to: 'scale(3.2)', dur: 3600, easing: 'cubic-bezier(0.55, 0, 0.3, 1)', fade: true },
-  settings: { origin: '80% 45%', to: 'scale(1.15)', dur: 1400, easing: 'ease-in-out' },
+  newGame: { origin: '60% 45%', to: 'scale(3.2)', dur: 3600, easing: 'cubic-bezier(0.55, 0, 0.3, 1)', fade: true },
+  settings: { origin: '75% 35%', to: 'scale(1.15)', dur: 1400, easing: 'ease-in-out' },
   credits: { origin: '50% 50%', to: 'scale(1.06) translate(-2%, 0)', dur: 1200, easing: 'ease-in-out' },
   multi: { origin: '50% 90%', to: 'scale(1.1)', dur: 1200, easing: 'ease-in-out', fade: true },
 };
@@ -505,8 +508,6 @@ function openSettings() {
   $('bright').value = settings.bright;
   $('brightVal').textContent = Math.round(settings.bright * 100) + ' %';
   $('quality').value = settings.quality;
-  for (const x of document.querySelectorAll('.tab')) x.classList.toggle('sel', x.dataset.tab === 'tab-grafik');
-  $('tab-grafik').classList.remove('hidden');
   $('tab-steuerung').classList.add('hidden');
   $('server').value = settings.server || '';
   setMsg('micMsg', '');
