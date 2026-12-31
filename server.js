@@ -104,7 +104,7 @@ function removeMember(ws) {
 }
 
 // ---------- WebSocket ----------
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 }); // große Nachrichten abweisen
 
 wss.on('connection', (ws) => {
   const id = String(nextId++);
@@ -116,6 +116,8 @@ wss.on('connection', (ws) => {
     } catch {
       return;
     }
+    // null, Zahlen oder Listen würden sonst beim Zugriff auf msg.t den ganzen Server abstürzen lassen
+    if (!msg || typeof msg !== 'object') return;
     const lobby = lobbyOf(ws);
     const isHost = !!lobby && lobby.hostId === id;
 
@@ -134,6 +136,7 @@ wss.on('connection', (ws) => {
         if (!target) return send(ws, { t: 'error', msg: 'Lobby nicht gefunden.' });
         if (target.started) return send(ws, { t: 'error', msg: 'Das Spiel läuft schon.' });
         if (target.players.size >= MAX_PLAYERS) return send(ws, { t: 'error', msg: 'Die Lobby ist voll.' });
+        if (target === lobby) return; // schon in dieser Lobby
         removeMember(ws);
         addMember(ws, target, id, msg.name);
         break;
@@ -145,13 +148,13 @@ wss.on('connection', (ws) => {
         }
         break;
       case 'start':
-        if (lobby && isHost) {
+        if (lobby && isHost && !lobby.started) {
           lobby.started = true;
           broadcast(lobby, { t: 'start', chapter: lobby.chapter });
         }
         break;
       case 'end':
-        if (lobby && isHost) {
+        if (lobby && isHost && lobby.started) {
           lobby.started = false;
           broadcast(lobby, { t: 'end' });
         }

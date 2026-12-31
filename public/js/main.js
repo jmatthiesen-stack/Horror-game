@@ -14,6 +14,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 // Modelle aus Blender (blender/make_van.py und blender/make_props.py).
 // Fehlt eine Datei, bleiben die einfachen Boxen aus world.js.
@@ -104,13 +105,8 @@ function applyDisplay() {
 
 // Rendert ein Bild; die Unschärfe folgt der Geschwindigkeit der Kamera (Gehen, Rennen, Umsehen, Flug)
 function renderFrame(dt) {
-  if (!(settings.blur && qual().blur)) {
-    blurAmt = 0;
-    renderer.render(scene, camera);
-    return;
-  }
   let target = 0;
-  if (dt > 0) {
+  if (settings.blur && qual().blur && dt > 0) {
     const move = camera.position.distanceTo(lastCamPos) / dt;   // Meter pro Sekunde
     const turn = camera.quaternion.angleTo(lastCamQuat) / dt;   // Radiant pro Sekunde
     target = Math.min(0.85, move * 0.05 + turn * 0.12);
@@ -118,6 +114,12 @@ function renderFrame(dt) {
   lastCamPos.copy(camera.position);
   lastCamQuat.copy(camera.quaternion);
   blurAmt += (target - blurAmt) * 0.2;
+  // Ruhiges Bild ohne Unschärfe: direkt rendern, das spart den Nachbearbeitungs-Durchgang
+  if (blurAmt < 0.002 && target === 0) {
+    blurAmt = 0;
+    renderer.render(scene, camera);
+    return;
+  }
   blurPass.enabled = true;
   blurPass.uniforms['damp'].value = blurAmt;
   composer.render();
@@ -192,6 +194,8 @@ function initThree() {
   blurPass = new AfterimagePass(0);
   blurPass.enabled = settings.blur;
   composer.addPass(blurPass);
+  // Farbumwandlung (sRGB, Tonwertkurve) am Ende: ohne sie wirkt das Bild im Blur-Pfad zu dunkel
+  composer.addPass(new OutputPass());
 
   root = new THREE.Group();
   scene.add(root);
@@ -738,6 +742,8 @@ function exitGame(keepNet) {
   game.remotes.clear();
   game.world = null;
   game.cine = null;
+  game.laptopOpen = false;
+  $('laptop').classList.add('hidden');
   $('cineTitle').classList.add('hidden');
   game.enemy = null;
   $('pause').classList.add('hidden');
@@ -1032,7 +1038,7 @@ function tick(dt) {
   if (isHost()) {
     const humans = [{ id, ...myStateData() }, ...remoteHumans()];
     const caught = game.enemy.update(dt, humans, game.world.colliders);
-    if (caught.length) game.pendingCaught.push(...caught);
+    if (caught.length && net) game.pendingCaught.push(...caught); // nur im Mehrspieler nötig
     if (caught.includes(id)) onCaught();
   }
 
