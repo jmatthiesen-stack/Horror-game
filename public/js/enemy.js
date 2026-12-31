@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { pushOut } from './player.js';
+import { MIC_YELLOW, MIC_RED } from './mic.js';
 
 const HEAR_RANGE = 22;   // Hörweite in Metern bei Lautstärke 1
+const VOICE_RED_RANGE = 16;     // Versteckt, laut: der Wächter hört dich genau
+const VOICE_YELLOW_RANGE = 12;  // Versteckt, leise: er ahnt ungefähr, wo du bist
 // Prüft, ob zwischen zwei Punkten ein Hindernis liegt (Abtasten entlang der Strecke)
 function sightBlocked(ax, az, bx, bz, colliders) {
   if (!colliders) return false;
@@ -86,13 +89,27 @@ export class Stalker {
   // Rückgabe: IDs der Spieler, die in diesem Frame gefunden wurden
   update(dt, humans, colliders) {
     const caught = [];
-    let seen = null, seenD = Infinity, heard = null;
+    let seen = null, seenD = Infinity, heard = null, near = null;
+
+    // Ungefähre Position für „halb bemerkt“: wechselt alle 1,5 s, nicht jeden Frame
+    this.approxT = (this.approxT || 0) - dt;
+    if (this.approxT <= 0 || !this.approxOff) {
+      this.approxT = 1.5;
+      const a = Math.random() * Math.PI * 2, r = 2.5 + Math.random() * 1.5;
+      this.approxOff = { x: Math.cos(a) * r, z: Math.sin(a) * r };
+    }
 
     for (const h of humans) {
       const dx = h.x - this.x, dz = h.z - this.z;
       const d = Math.hypot(dx, dz);
       if (!h.hidden && d < CATCH_RANGE) caught.push(h.id);
-      if (h.hidden || d < 0.01) continue;
+      if (h.hidden) {
+        // Versteckt: nur die Stimme über das Mikrofon kann verraten
+        if (h.mic >= MIC_RED && d < VOICE_RED_RANGE && !heard) heard = h;
+        else if (h.mic >= MIC_YELLOW && d < VOICE_YELLOW_RANGE && !near) near = h;
+        continue;
+      }
+      if (d < 0.01) continue;
 
       // Richtung vom Spieler zum Gegner
       const toMeX = -dx / d, toMeZ = -dz / d;
@@ -123,6 +140,9 @@ export class Stalker {
     if (heard && this.state !== 'hunt') {
       this.state = 'investigate';
       this.goal = { x: heard.x, z: heard.z };
+    } else if (near && this.state !== 'hunt') {
+      this.state = 'investigate';
+      this.goal = { x: near.x + this.approxOff.x, z: near.z + this.approxOff.z };
     }
 
     // Untersuchen-Zähler nur während des Untersuchens laufen lassen

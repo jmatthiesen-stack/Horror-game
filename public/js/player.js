@@ -61,6 +61,7 @@ export class Player {
     this.phoneBattery = 0.7;
 
     this.noise = 0;      // 0..1, wie laut man gerade ist (Gegner hören das)
+    this.mic = 0;        // 0..1, Stimme über das Mikrofon – nur im Versteck wirksam
     this.invuln = 0;     // kurze Schutzzeit nach einem Fund
 
     // Taschenlampe: hängt an der Kamera
@@ -165,8 +166,9 @@ export class Player {
       else if (this.sprint) footsteps = this.carryingBag ? 0.6 : 0.9;
       else footsteps = this.carryingBag ? 0.5 : 0.35;
     }
-    const voice = input.voice ? 0.85 : micLevel > 0.2 ? micLevel : 0;
-    this.noise = Math.max(footsteps, voice);
+    // Die Stimme zählt nur im Versteck: dort hört der Wächter das Mikrofon. Sonst ist es aus.
+    this.noise = footsteps;
+    this.mic = this.hidden ? (input.voice ? 0.85 : micLevel) : 0;
 
     // Augenhöhe
     const eyeTarget = this.hidden ? 1.0 : this.crouch ? 0.95 : 1.65;

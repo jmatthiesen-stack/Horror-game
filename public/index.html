@@ -142,6 +142,11 @@
         </label>
         <button id="btnMic">Mikrofon aktivieren</button>
         <p id="micMsg" class="msg"></p>
+        <label>Mikrofon-Empfindlichkeit <span id="micSensVal" class="sub"></span>
+          <input id="micSens" type="range" min="0.5" max="2.5" step="0.05" />
+        </label>
+        <div class="mic-test"><i id="micTest"></i></div>
+        <p class="sub small">Sprich normal und stell die Empfindlichkeit so ein, dass die Leiste bei normaler Stimme weiß bleibt. Gelb: halb bemerkt. Rot: gehört. Die Leiste wirkt nur im Versteck.</p>
       </div>
 
       <button id="btnReset" class="hit hit-reset" aria-label="Auf Standardeinstellungen zurücksetzen">Auf Standardeinstellungen zurücksetzen</button>
@@ -200,8 +205,6 @@
     <div id="crosshair">+</div>
 
     <div id="stats">
-      <div class="label">Mikrofon</div>
-      <div class="bar"><i id="micBar"></i></div>
       <div class="label">Dein Lärm (Gegner hören das)</div>
       <div class="bar"><i id="noiseBar" class="noise"></i></div>
       <div class="label">Taschenlampe <span id="batText"></span></div>
@@ -209,6 +212,14 @@
       <div class="bar"><i id="batBar"></i></div>
       <div id="invText"></div>
       <div id="statusText"></div>
+    </div>
+
+    <div id="micCol" class="hidden">
+      <svg class="mic-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
+      <div id="micTrack">
+        <i class="mic-tick" style="bottom:8%"></i><i class="mic-tick" style="bottom:40%"></i><i class="mic-tick" style="bottom:70%"></i>
+        <i id="micFill"></i>
+      </div>
     </div>
 
     <div id="prompt"></div>

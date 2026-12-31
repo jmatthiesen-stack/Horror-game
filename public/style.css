@@ -419,3 +419,24 @@ input[type=range] { accent-color: #c0392b; }
 body.cb #vignette { background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 60, 150, .85)); }
 body.cb .bar i.noise { background: #e8a13a; }
 body.cb #cineK { color: #9fc4ea; }
+
+/* Stimm-Leiste (Mikrofon) rechts, nur im Versteck */
+#micCol { position: fixed; right: 14px; top: 8vh; bottom: 8vh; display: flex; gap: 12px; z-index: 3; pointer-events: none; }
+#micCol.hidden { display: none; }
+#micCol.off { opacity: .35; }
+#micCol .mic-ico { width: 30px; height: 30px; flex: none; fill: none; stroke: #eee8d8; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-top: 4px; filter: drop-shadow(0 0 4px #000); }
+#micTrack { position: relative; flex: 1; width: 36px; background: rgba(0, 0, 0, .55); border: 2px solid #4a4a4a; border-radius: 8px; overflow: hidden; }
+#micTrack .mic-tick { position: absolute; left: 0; right: 0; height: 2px; background: rgba(255, 255, 255, .35); }
+#micFill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #f2f2f2; transition: height .06s linear; }
+#micFill[data-zone="yellow"] { background: #e8c547; }
+#micFill[data-zone="red"] { background: #d1493f; }
+body.cb #micFill[data-zone="red"] { background: #ff7a1a; }
+body.cb #micFill[data-zone="yellow"] { background: #7fb8ff; }
+
+/* Mikrofon-Test in den Einstellungen */
+#settings .card .mic-test { height: 12px; background: #1a110a; border: 1px solid #6b4c2a; border-radius: 3px; overflow: hidden; }
+#settings .card .mic-test i { display: block; height: 100%; width: 0; background: #f2f2f2; }
+#settings .card .mic-test i[data-zone="yellow"] { background: #e8c547; }
+#settings .card .mic-test i[data-zone="red"] { background: #d1493f; }
+body.cb #settings .card .mic-test i[data-zone="red"] { background: #ff7a1a; }
+body.cb #settings .card .mic-test i[data-zone="yellow"] { background: #7fb8ff; }

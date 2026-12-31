@@ -1,7 +1,19 @@
+// Schwellen der Stimm-Leiste (0..1). Darunter hört der Wächter nichts.
+export const MIC_WHITE = 0.08;  // ab hier: man redet ein bisschen (Wächter hört nichts)
+export const MIC_YELLOW = 0.4;  // ab hier: der Wächter bemerkt dich halb und ahnt, wo du bist
+export const MIC_RED = 0.7;     // ab hier: der Wächter hört dich genau
+export function micZone(level) {
+  if (level >= MIC_RED) return 'red';
+  if (level >= MIC_YELLOW) return 'yellow';
+  if (level >= MIC_WHITE) return 'white';
+  return 'none';
+}
+
 // Mikrofon-Pegel messen. Daraus ergibt sich, wie laut der Spieler gerade ist.
 export class Mic {
   constructor() {
     this.enabled = false;
+    this.gain = 1;       // Empfindlichkeit aus den Einstellungen (0.5..2.5)
     this.level = 0;      // 0..1, geglättet
     this.error = '';
     this.analyser = null;
@@ -46,7 +58,8 @@ export class Mic {
     for (let i = 0; i < this.buf.length; i++) sum += this.buf[i] * this.buf[i];
     const rms = Math.sqrt(sum / this.buf.length);
     const db = 20 * Math.log10(rms + 1e-6);
-    const target = Math.min(1, Math.max(0, (db + 60) / 50)); // -60 dB = still, -10 dB = sehr laut
+    const raw = Math.min(1, Math.max(0, (db + 60) / 50)); // -60 dB = still, -10 dB = sehr laut
+    const target = Math.min(1, raw * this.gain);
     // Schnell lauter werden, langsam leiser werden.
     this.level = target > this.level ? target : this.level + (target - this.level) * 0.08;
     return this.level;

@@ -11,7 +11,7 @@ const APP_VERSION = '0.2.0';
 const UPDATE_API = 'https://api.github.com/repos/jmatthiesen-stack/horror-game/releases/latest';
 import { Player } from './player.js';
 import { Stalker } from './enemy.js';
-import { Mic } from './mic.js';
+import { Mic, micZone } from './mic.js';
 import { Net } from './net.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -73,7 +73,7 @@ const QUALITY = {
   mittel: { pixel: 1.25, blur: true, models: true, fog: [8, 42] },
   kartoffel: { pixel: 0.5, blur: false, models: false, fog: [5, 26] },
 };
-const DEFAULT_SETTINGS = { sens: 1, subs: true, blur: true, bright: 1, quality: 'hoch', server: '', master: 0.8, music: 0.7, effects: 0.8, invert: false, subSize: 'normal', colorblind: false };
+const DEFAULT_SETTINGS = { sens: 1, subs: true, blur: true, bright: 1, quality: 'hoch', server: '', master: 0.8, music: 0.7, effects: 0.8, invert: false, subSize: 'normal', colorblind: false, micSens: 1 };
 const qual = () => QUALITY[settings.quality] || QUALITY.hoch;
 
 function loadSettings() {
@@ -95,6 +95,7 @@ function applyDisplay() {
   document.body.style.filter = `brightness(${settings.bright})`;
   $('subtitle').style.fontSize = settings.subSize === 'gross' ? '26px' : '';
   document.body.classList.toggle('cb', !!settings.colorblind);
+  mic.gain = settings.micSens;
   if (!renderer) return;
   const q = qual();
   const pr = Math.min(window.devicePixelRatio, q.pixel);
@@ -384,6 +385,20 @@ function initUI() {
       next.focus();
     }
   });
+  $('micSens').oninput = () => {
+    settings.micSens = Number($('micSens').value);
+    mic.gain = settings.micSens;
+    $('micSensVal').textContent = Math.round(settings.micSens * 100) + ' %';
+    saveSettings();
+  };
+  // Live-Anzeige in den Einstellungen, damit man das Mikrofon einstellen kann
+  setInterval(() => {
+    if (!mic.enabled || $('tab-steuerung').classList.contains('hidden')) return;
+    const lv = mic.update();
+    const t = $('micTest');
+    t.style.width = `${lv * 100}%`;
+    t.dataset.zone = micZone(lv);
+  }, 60);
   $('subs').onchange = () => {
     settings.subs = $('subs').checked;
     saveSettings();
@@ -577,6 +592,8 @@ function openSettings() {
   $('invert').value = settings.invert ? '1' : '0';
   $('subSize').value = settings.subSize;
   $('cb').checked = !!settings.colorblind;
+  $('micSens').value = settings.micSens;
+  $('micSensVal').textContent = Math.round(settings.micSens * 100) + ' %';
   $('tab-steuerung').classList.add('hidden');
   $('server').value = settings.server || '';
   setMsg('micMsg', '');
@@ -719,7 +736,7 @@ function myStateData() {
   const f = player.fwd();
   return {
     x: player.pos.x, z: player.pos.z, yaw: player.yaw,
-    crouch: player.crouch, hidden: player.hidden, noise: player.noise,
+    crouch: player.crouch, hidden: player.hidden, noise: player.noise, mic: player.mic,
     flashOn: player.flashOn, fx: f.x, fz: f.z,
   };
 }
@@ -1266,7 +1283,11 @@ function refreshPhone() {
 }
 
 function updateHud(micLevel) {
-  $('micBar').style.width = `${micLevel * 100}%`;
+  // Stimm-Leiste rechts: nur im Versteck sichtbar
+  $('micCol').classList.toggle('hidden', !player.hidden);
+  $('micCol').classList.toggle('off', !mic.enabled);
+  $('micFill').style.height = `${micLevel * 100}%`;
+  $('micFill').dataset.zone = micZone(micLevel);
   $('noiseBar').style.width = `${player.noise * 100}%`;
   $('batBar').style.width = `${player.battery * 100}%`;
   $('stamBar').style.width = `${player.stamina * 100}%`;
