@@ -225,10 +225,10 @@ function initUI() {
   }
 
   // ----- Hauptmenü -----
-  $('btnNew').onclick = () => openChapterSelect();
-  $('btnMulti').onclick = () => { setMsg('multiMsg', ''); showScreen('multi'); };
-  $('btnSettings').onclick = () => openSettings();
-  $('btnCredits').onclick = () => showScreen('credits');
+  $('btnNew').onclick = () => goFromMenu(MENU_CAM.newGame, openChapterSelect);
+  $('btnMulti').onclick = () => goFromMenu(MENU_CAM.multi, () => { setMsg('multiMsg', ''); showScreen('multi'); });
+  $('btnSettings').onclick = () => goFromMenu(MENU_CAM.settings, openSettings);
+  $('btnCredits').onclick = () => goFromMenu(MENU_CAM.credits, () => showScreen('credits'));
   $('btnExit').onclick = () => {
     if (window.desktop) window.desktop.quit();
     else setMsg('menuMsg', 'Schließe einfach den Browser-Tab, um das Spiel zu beenden.');
@@ -426,9 +426,40 @@ function showScreen(name) {
   canvas.classList.toggle('hidden', name !== 'game');
 }
 
+// Kamerafahrten im Hauptmenü: dasselbe Bild, nur Zoom und Verschiebung (kein neues Bild)
+// origin: Punkt im Bild, auf den die Kamera zufährt. Beim Neuen Spiel ist das der Fluchtpunkt der Straße.
+const MENU_CAM = {
+  newGame: { origin: '52% 79%', to: 'scale(3.2)', dur: 3600, easing: 'cubic-bezier(0.55, 0, 0.3, 1)', fade: true },
+  settings: { origin: '80% 45%', to: 'scale(1.15)', dur: 1400, easing: 'ease-in-out' },
+  credits: { origin: '50% 50%', to: 'scale(1.06) translate(-2%, 0)', dur: 1200, easing: 'ease-in-out' },
+  multi: { origin: '50% 90%', to: 'scale(1.1)', dur: 1200, easing: 'ease-in-out', fade: true },
+};
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let menuBusy = false;
+
+// Kamerafahrt, danach (optional) ausblenden, dann das nächste Fenster zeigen
+async function goFromMenu(cam, next) {
+  if (menuBusy) return;
+  menuBusy = true;
+  const stage = $('menuStage');
+  try {
+    if (!REDUCED_MOTION) {
+      await stage.animate(
+        [{ transform: 'scale(1)', transformOrigin: cam.origin }, { transform: cam.to, transformOrigin: cam.origin }],
+        { duration: cam.dur, easing: cam.easing, fill: 'forwards' },
+      ).finished;
+      if (cam.fade) await stage.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }).finished;
+    }
+  } catch { /* Animation wurde abgebrochen */ }
+  stage.getAnimations().forEach((a) => a.cancel());
+  menuBusy = false;
+  next();
+}
+
 function showMenu(msg = '') {
   showScreen('menu');
   setMsg('menuMsg', msg);
+  $('menuStage').getAnimations().forEach((a) => a.cancel());
   $('menuStage').style.transform = '';
   $('btnNew').focus({ preventScroll: true });
 }
