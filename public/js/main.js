@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CHAPTERS, isUnlocked, completeChapter } from './chapters.js';
 import { buildWorld } from './world.js';
-import { audioInit, audioLevels, audioSound, audioHeart, audioMusic, audioOneShot } from './audio.js';
+import { audioInit, audioLevels, audioSound, audioHeart, audioMusic, audioOneShot, audioRadio } from './audio.js';
 
 const MESSAGE_SOUND = '/assets/audio/message.mp3';
 
@@ -773,6 +773,7 @@ async function startChapter(ch) {
 
 function startIntro() {
   introIndex = 0;
+  audioRadio(true);
   showScreen('intro');
   renderIntro();
 }
@@ -786,6 +787,7 @@ function advanceIntro() {
   if (!isIntroVisible()) return;
   introIndex++;
   if (introIndex >= INTRO_LINES.length) {
+    audioRadio(false);
     completeChapter(1);
     startGame(2);
     return;

@@ -150,3 +150,19 @@ export function audioOneShot(src, vol = 1) {
     /* kein Ton */
   }
 }
+
+// Radio im Auto (Kapitel 1): leiser als die Horror-Musik
+let radioEl = null;
+export function audioRadio(on) {
+  try {
+    if (!radioEl) {
+      radioEl = new Audio('/assets/audio/radio.mp3');
+      radioEl.loop = true;
+    }
+    radioEl.volume = Math.max(0, Math.min(1, levels.master * levels.music * 0.3));
+    if (on) radioEl.play().catch(() => {});
+    else radioEl.pause();
+  } catch {
+    /* kein Radio: die Fahrt läuft trotzdem */
+  }
+}
