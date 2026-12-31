@@ -973,12 +973,27 @@ function interact() {
   }
 }
 
+// Ist an dieser Stelle Platz (nicht in einer Wand, Kiste oder im Bus)?
+function spotFree(x, z, pad = 0.3) {
+  for (const c of game.world.colliders) {
+    if (c.type === 'circle') {
+      if (Math.hypot(x - c.x, z - c.z) < c.r + pad) return false;
+    } else if (x > c.minX - pad && x < c.maxX + pad && z > c.minZ - pad && z < c.maxZ + pad) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function dropBag() {
   if (!player.carryingBag) return;
   const bag = game.world.items.find((i) => i.kind === 'bag');
   const f = player.fwd();
-  bag.x = player.pos.x + f.x * 0.9;
-  bag.z = player.pos.z + f.z * 0.9;
+  const dx = player.pos.x + f.x * 0.9;
+  const dz = player.pos.z + f.z * 0.9;
+  if (!spotFree(dx, dz, 0.35)) return say('Hier ist kein Platz für das Gepäck. Ein Stück weiter stellen.');
+  bag.x = dx;
+  bag.z = dz;
   bag.mesh.position.set(bag.x, bag.y + bag.h / 2, bag.z);
   bag.mesh.visible = true;
   bag.taken = false;

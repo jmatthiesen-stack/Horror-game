@@ -174,6 +174,19 @@ wss.on('connection', (ws) => {
   ws.on('close', () => removeMember(ws));
 });
 
+server.on('error', (e) => {
+  // z. B. Port schon belegt: im Windows-Fenster als Meldung zeigen statt abzustürzen
+  console.error('Serverfehler:', e.message);
+  if (process.versions.electron) {
+    import('electron').then(({ dialog, app }) => {
+      dialog.showErrorBox('Nachtwald startet nicht', `Der Spielserver konnte nicht starten (Port ${PORT} belegt?).\n\n${e.message}`);
+      app.quit();
+    });
+  } else {
+    process.exit(1);
+  }
+});
+
 server.listen(PORT, () => {
   console.log(`Nachtwald läuft auf http://localhost:${PORT}`);
 });

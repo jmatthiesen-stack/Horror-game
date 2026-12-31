@@ -111,6 +111,9 @@ export class Stalker {
       this.goal = { x: heard.x, z: heard.z };
     }
 
+    // Untersuchen-Zähler nur während des Untersuchens laufen lassen
+    if (this.state !== 'investigate') this.investT = 0;
+
     // Bewegung
     let goal = null, speed = 1.0;
     if (this.state === 'hunt') {

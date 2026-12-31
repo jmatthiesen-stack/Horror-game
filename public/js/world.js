@@ -148,7 +148,7 @@ export function buildWorld(root, chapter, models = null) {
   // Möbel
   block(17.5, 0, CAB_Z - 1.6 - 0.8, 1.6, 2.1, 0.8, 0x5a3f2a);     // Schrank
   block(14.4, 0, CAB_Z - 0.6, 2.0, 0.5, 1.0, 0x33281e);            // Liege
-  fixture('hide', 17.5, CAB_Z + 0.8, { label: 'im Schrank' });
+  fixture('hide', 17.5, CAB_Z - 1.1, { label: 'am Schrank' }); // vor dem Schrank, nicht in seiner Box
 
   // Auto (Kombi) neben dem Campingbus: Kollision immer, Modell nur wenn geladen
   const carBox = block(-5.5, 0, -14, 2.1, 1.6, 4.8, 0x3a3f44, true);
@@ -160,7 +160,7 @@ export function buildWorld(root, chapter, models = null) {
   }
 
   // Kapitel 6: Jagdbuch im Wald, aufnehmbar
-  if (chapter === 6) item('journal', -6, 0, -16, 0.22, 0.03, 0.3, 0x5a2a1a);
+  if (chapter === 6) item('journal', -8.6, 0, -14, 0.22, 0.03, 0.3, 0x5a2a1a);
 
   // Kapitel 2: Laptop von Jonas auf der Liege in der Hütte
   if (chapter === 2) {
@@ -180,6 +180,7 @@ export function buildWorld(root, chapter, models = null) {
     const lukas = models.lukas.clone();
     lukas.position.set(CAB_X - 1.6, 0, CAB_Z + 4.2);
     root.add(lukas);
+    colliders.push({ type: 'circle', x: CAB_X - 1.6, z: CAB_Z + 4.2, r: 0.4 }); // Lukas blockiert den Weg
   }
 
   return {

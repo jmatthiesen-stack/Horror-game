@@ -1,5 +1,5 @@
 // Desktop-Hülle für Windows: startet den Spielserver lokal und öffnet das Spiel in einem Fenster.
-const { app, BrowserWindow, Menu, session, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, session, ipcMain, shell, dialog } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
