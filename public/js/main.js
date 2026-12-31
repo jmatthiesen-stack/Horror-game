@@ -691,6 +691,7 @@ function startGame(chapter) {
   game.paused = true; // Start mit Pause-Fenster ("Bereit?"), Klick startet
   game.elapsed = 0;
   game.graceT = 15;
+  game.laptopUnlocked = false;
   game.choice = null;
   game.endingT = 0;
   hideChoiceUI(); // Ankommen, Umsehen, erst dann jagt der Gegner
@@ -898,6 +899,8 @@ function openLaptop() {
 function closeLaptop() {
   game.laptopOpen = false;
   $('laptop').classList.add('hidden');
+  // Kapitel 2 endet, sobald Jonas' Laptop entsperrt und wieder geschlossen wurde
+  if (game.chapter === 2 && game.laptopUnlocked && game.active) return finishChapter();
   $('pauseTitle').textContent = 'Pause';
   $('pause').classList.remove('hidden');
 }
@@ -920,7 +923,17 @@ function laptopEnter() {
   if (lp.typed !== LAPTOP_PASS) return laptopLoginFail('Falsches Passwort.');
   $('lpLogin').classList.add('hidden');
   $('lpDesk').classList.remove('hidden');
+  game.laptopUnlocked = true;
   showLaptopFile(0);
+}
+
+// Kapitel beenden: im Mehrspieler sendet der Host das Ende an alle
+function finishChapter() {
+  if (net) {
+    if (net.isHost) net.send({ t: 'end' });
+  } else {
+    onEnd();
+  }
 }
 
 function showLaptopFile(i) {
