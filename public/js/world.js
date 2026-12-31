@@ -16,6 +16,32 @@ const CAB_X = 16;   // Hütte
 const CAB_Z = -22;
 
 // models: { van, cabin, trees: [A, B] } aus den Blender-GLB-Dateien, oder null (dann Boxen)
+// Waldboden: dunkle Erde mit Laub-Flecken, einmal als Textur erzeugt und wiederverwendet
+let groundTex = null;
+function groundMaterial() {
+  if (!groundTex) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#14200f';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2600; i++) {
+      const x = Math.random() * 256, y = Math.random() * 256, r = 1 + Math.random() * 3;
+      g.fillStyle = Math.random() < 0.5
+        ? `rgba(40, 30, 18, ${0.25 + Math.random() * 0.35})`
+        : `rgba(30, 50, 26, ${0.2 + Math.random() * 0.3})`;
+      g.beginPath();
+      g.ellipse(x, y, r * 1.6, r, Math.random() * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+    groundTex = new THREE.CanvasTexture(c);
+    groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping;
+    groundTex.repeat.set(60, 60);
+    groundTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  return new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1 });
+}
+
 // Teile eines Blender-Baums (Stamm, Blätter) samt Position relativ zur Wurzel
 function collectTreeParts(template) {
   template.updateWorldMatrix(true, true);
@@ -95,7 +121,7 @@ export function buildWorld(root, chapter, models = null) {
   }
 
   // ---------- Boden ----------
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0x13200f, 1));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), groundMaterial());
   ground.rotation.x = -Math.PI / 2;
   root.add(ground);
 

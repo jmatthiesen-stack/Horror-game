@@ -73,7 +73,7 @@ const QUALITY = {
   mittel: { pixel: 1.25, blur: true, models: true, fog: [8, 42] },
   kartoffel: { pixel: 0.5, blur: false, models: false, fog: [5, 26] },
 };
-const DEFAULT_SETTINGS = { sens: 1, subs: true, blur: true, bright: 1, quality: 'hoch', server: '', master: 0.8, music: 0.7, effects: 0.8, invert: false, subSize: 'normal' };
+const DEFAULT_SETTINGS = { sens: 1, subs: true, blur: true, bright: 1, quality: 'hoch', server: '', master: 0.8, music: 0.7, effects: 0.8, invert: false, subSize: 'normal', colorblind: false };
 const qual = () => QUALITY[settings.quality] || QUALITY.hoch;
 
 function loadSettings() {
@@ -94,6 +94,7 @@ let blurAmt = 0;
 function applyDisplay() {
   document.body.style.filter = `brightness(${settings.bright})`;
   $('subtitle').style.fontSize = settings.subSize === 'gross' ? '26px' : '';
+  document.body.classList.toggle('cb', !!settings.colorblind);
   if (!renderer) return;
   const q = qual();
   const pr = Math.min(window.devicePixelRatio, q.pixel);
@@ -299,6 +300,11 @@ function initUI() {
       saveSettings();
     };
   }
+  $('cb').onchange = () => {
+    settings.colorblind = $('cb').checked;
+    applyDisplay();
+    saveSettings();
+  };
   $('subSize').onchange = () => {
     settings.subSize = $('subSize').value;
     applyDisplay();
@@ -564,6 +570,7 @@ function openSettings() {
   }
   $('invert').value = settings.invert ? '1' : '0';
   $('subSize').value = settings.subSize;
+  $('cb').checked = !!settings.colorblind;
   $('tab-steuerung').classList.add('hidden');
   $('server').value = settings.server || '';
   setMsg('micMsg', '');
@@ -1231,6 +1238,7 @@ function updateHud(micLevel) {
   $('micBar').style.width = `${micLevel * 100}%`;
   $('noiseBar').style.width = `${player.noise * 100}%`;
   $('batBar').style.width = `${player.battery * 100}%`;
+  $('stamBar').style.width = `${player.stamina * 100}%`;
   $('batText').textContent = `(${player.spareBatteries} Ersatz)`;
   $('invText').textContent = `Gepäck: ${player.carryingBag ? 'in der Hand' : '–'} · Schlüssel: ${player.hasKey ? 'ja' : '–'}`;
 

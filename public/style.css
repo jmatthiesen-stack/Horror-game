@@ -412,3 +412,10 @@ input[type=range] { accent-color: #c0392b; }
   background: linear-gradient(90deg, rgba(222, 170, 80, 0.42) 0%, rgba(222, 170, 80, 0) 100%);
   box-shadow: inset 2px 0 0 #f0c674; outline: none;
 }
+
+/* Ausdauer: wird gelb, wenn man außer Atem ist */
+.bar i.stam { background: #d6b25a; }
+/* Farbenblind-freundlich: Blau-Orange statt Rot-Grün */
+body.cb #vignette { background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 60, 150, .85)); }
+body.cb .bar i.noise { background: #e8a13a; }
+body.cb #cineK { color: #9fc4ea; }

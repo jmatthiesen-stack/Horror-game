@@ -47,6 +47,8 @@ export class Player {
     this.crouch = false;
     this.moving = false;
     this.sprint = false;
+    this.stamina = 1;      // Ausdauer 0..1
+    this.exhausted = false; // außer Atem: erst wieder rennen, wenn Ausdauer über 30 %
     this.hidden = false;
     this.carryingBag = false;
 
@@ -118,7 +120,15 @@ export class Player {
 
   update(dt, input, colliders, micLevel) {
     this.invuln = Math.max(0, this.invuln - dt);
-    this.sprint = input.sprint && !this.crouch;
+    const wantSprint = input.sprint && !this.crouch;
+    this.sprint = wantSprint && !this.exhausted && this.stamina > 0;
+    if (this.sprint) {
+      this.stamina = Math.max(0, this.stamina - dt * 0.22);
+      if (this.stamina <= 0) this.exhausted = true;
+    } else {
+      this.stamina = Math.min(1, this.stamina + dt * 0.14);
+    }
+    if (this.exhausted && this.stamina > 0.3) this.exhausted = false;
 
     let mx = 0, mz = 0;
     if (!this.hidden && !this.phoneOpen) {
