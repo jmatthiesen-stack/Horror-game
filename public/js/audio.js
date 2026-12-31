@@ -97,6 +97,7 @@ export function audioInit(s) {
 export function audioLevels(s) {
   levels = { master: s.master, music: s.music, effects: s.effects };
   applyLevels();
+  applyMusicVolume();
 }
 
 // Kurzes Geräusch: 'noise' = Knacken in der Nähe, 'catch' = dumpfer Schlag
@@ -118,4 +119,34 @@ export function audioSound(kind) {
   bp.connect(g);
   g.connect(fxBus);
   src.start(t, Math.random(), 0.6);
+}
+
+// Horror-Musik als Datei (Schleife). Lautstärke folgt Gesamt- und Musik-Regler.
+let musicEl = null;
+function applyMusicVolume() {
+  if (musicEl) musicEl.volume = Math.max(0, Math.min(1, levels.master * levels.music * 0.5));
+}
+export function audioMusic(on) {
+  try {
+    if (!musicEl) {
+      musicEl = new Audio('/assets/audio/horror.mp3');
+      musicEl.loop = true;
+    }
+    applyMusicVolume();
+    if (on) musicEl.play().catch(() => {});
+    else musicEl.pause();
+  } catch {
+    /* keine Musik möglich: das Spiel läuft trotzdem */
+  }
+}
+
+// Einzelnes Geräusch aus einer Datei (z. B. Handy-Benachrichtigung), Effekte-Regler
+export function audioOneShot(src, vol = 1) {
+  try {
+    const a = new Audio(src);
+    a.volume = Math.max(0, Math.min(1, levels.master * levels.effects * vol));
+    a.play().catch(() => {});
+  } catch {
+    /* kein Ton */
+  }
 }

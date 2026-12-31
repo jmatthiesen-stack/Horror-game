@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 import { CHAPTERS, isUnlocked, completeChapter } from './chapters.js';
 import { buildWorld } from './world.js';
-import { audioInit, audioLevels, audioSound, audioHeart } from './audio.js';
+import { audioInit, audioLevels, audioSound, audioHeart, audioMusic, audioOneShot } from './audio.js';
+
+const MESSAGE_SOUND = '/assets/audio/message.mp3';
+
+// Neue Handy-Nachricht: kommt in die Liste und klingelt kurz
+function receiveMessage(text) {
+  game.messages.push(text);
+  audioOneShot(MESSAGE_SOUND, 0.9);
+}
 import { Rain } from './rain.js';
 let rain = null;
 import { SCRIPTS } from './script.js';
@@ -787,6 +795,7 @@ function advanceIntro() {
 
 function startGame(chapter) {
   game.chapter = chapter;
+  audioMusic(true);
   game.active = true;
   game.paused = true; // Start mit Pause-Fenster ("Bereit?"), Klick startet
   game.elapsed = 0;
@@ -886,6 +895,7 @@ function endFlyover() {
 
 function exitGame(keepNet) {
   audioHeart(0);
+  audioMusic(false);
   game.choice = null;
   game.endingT = 0;
   hideChoiceUI();
@@ -1092,6 +1102,7 @@ function runScript(dt) {
         else onEnd();
         return;
       }
+      if (ev.msg) receiveMessage(ev.msg);
       if (ev.noise) audioSound('noise');
       if (ev.noise && isHost() && game.enemy) {
         // Geräusch in der Nähe: der Gegner geht dorthin, wo der Spieler steht (versetzt)
