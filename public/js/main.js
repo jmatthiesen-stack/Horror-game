@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CHAPTERS, isUnlocked, completeChapter } from './chapters.js';
 import { buildWorld } from './world.js';
+import { audioInit, audioLevels, audioSound } from './audio.js';
 import { SCRIPTS } from './script.js';
 
 const APP_VERSION = '0.2.0';
@@ -70,7 +71,7 @@ const QUALITY = {
   mittel: { pixel: 1.25, blur: true, models: true, fog: [8, 42] },
   kartoffel: { pixel: 0.5, blur: false, models: false, fog: [5, 26] },
 };
-const DEFAULT_SETTINGS = { sens: 1, subs: true, blur: true, bright: 1, quality: 'hoch', server: '' };
+const DEFAULT_SETTINGS = { sens: 1, subs: true, blur: true, bright: 1, quality: 'hoch', server: '', master: 0.8, music: 0.7, effects: 0.8, invert: false };
 const qual = () => QUALITY[settings.quality] || QUALITY.hoch;
 
 function loadSettings() {
@@ -224,6 +225,10 @@ function initUI() {
     showScreen('multi');
   }
 
+  // Ton startet beim ersten Klick oder Tastendruck (Browser-Regel)
+  document.addEventListener('pointerdown', () => audioInit(settings), { once: true });
+  document.addEventListener('keydown', () => audioInit(settings), { once: true });
+
   // ----- Hauptmenü -----
   $('btnNew').onclick = () => goFromMenu(MENU_CAM.newGame, openChapterSelect);
   $('btnContinue').onclick = () => goFromMenu(MENU_CAM.newGame, openChapterSelect);
@@ -278,6 +283,29 @@ function initUI() {
   };
 
   // ----- Einstellungen -----
+  for (const key of ['master', 'music', 'effects']) {
+    $(key).oninput = () => {
+      settings[key] = Number($(key).value);
+      $(key + 'Val').textContent = Math.round(settings[key] * 100) + ' %';
+      audioLevels(settings);
+      saveSettings();
+    };
+  }
+  $('invert').onchange = () => {
+    settings.invert = $('invert').value === '1';
+    saveSettings();
+  };
+  $('btnReset').onclick = () => {
+    Object.assign(settings, DEFAULT_SETTINGS);
+    saveSettings();
+    applyDisplay();
+    audioLevels(settings);
+    openSettings();
+  };
+  $('btnApply').onclick = () => {
+    saveSettings();
+    showMenu('Einstellungen gespeichert.');
+  };
   $('sens').oninput = () => {
     settings.sens = Number($('sens').value);
     $('sensVal').textContent = settings.sens.toFixed(1);
@@ -401,7 +429,7 @@ function initUI() {
   // Maus (mit Empfindlichkeit aus den Einstellungen)
   document.addEventListener('mousemove', (e) => {
     if (document.pointerLockElement === canvas) {
-      player.look(e.movementX * settings.sens, e.movementY * settings.sens);
+      player.look(e.movementX * settings.sens, e.movementY * settings.sens * (settings.invert ? -1 : 1));
     }
   });
 
@@ -508,6 +536,11 @@ function openSettings() {
   $('bright').value = settings.bright;
   $('brightVal').textContent = Math.round(settings.bright * 100) + ' %';
   $('quality').value = settings.quality;
+  for (const key of ['master', 'music', 'effects']) {
+    $(key).value = settings[key];
+    $(key + 'Val').textContent = Math.round(settings[key] * 100) + ' %';
+  }
+  $('invert').value = settings.invert ? '1' : '0';
   $('tab-steuerung').classList.add('hidden');
   $('server').value = settings.server || '';
   setMsg('micMsg', '');
@@ -659,9 +692,22 @@ function myStateData() {
 // Kapitel
 // =====================================================================
 // Kapitel 1 ist eine Zwischensequenz, danach beginnt Kapitel 2 als Spielwelt.
-function startChapter(ch) {
+let chapterStarting = false;
+// Vor dem Start die 3D-Modelle abwarten (höchstens 10 s), damit die Welt nicht als Kegel-Notlösung startet
+async function startChapter(ch) {
+  if (chapterStarting) return;
   if (ch === 1) return startIntro();
-  startGame(ch);
+  chapterStarting = true;
+  try {
+    if (qual().models && !loadedModels()) {
+      setMsg('chapterMsg', 'Welt wird geladen …');
+      await Promise.race([modelsReady, new Promise((r) => setTimeout(r, 10000))]);
+      setMsg('chapterMsg', '');
+    }
+    startGame(ch);
+  } finally {
+    chapterStarting = false;
+  }
 }
 
 function startIntro() {
@@ -983,6 +1029,7 @@ function runScript(dt) {
         else onEnd();
         return;
       }
+      if (ev.noise) audioSound('noise');
       if (ev.noise && isHost() && game.enemy) {
         // Geräusch in der Nähe: der Gegner geht dorthin, wo der Spieler steht (versetzt)
         game.enemy.state = 'investigate';
@@ -998,6 +1045,7 @@ function onCaught() {
   if (player.invuln > 0) return;
   player.respawn(game.world.spawn);
   game.graceT = 6; // nach dem Aufwachen nicht sofort wieder erwischt werden
+  audioSound('catch');
   say('Er hat dich gefunden. Du wachst beim Campingbus wieder auf.', 4.5, 1);
 }
 
@@ -1236,9 +1284,11 @@ function tick(dt) {
 let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const raw = (now - last) / 1000;
+  const dt = Math.min(0.05, raw);
   last = now;
-  if (game.active && game.cine) updateFlyover(dt);
+  // Der Kameraflug läuft in echter Zeit, auch wenn der Rechner nur wenige Bilder schafft
+  if (game.active && game.cine) updateFlyover(Math.min(0.25, raw));
   else if (game.active && !game.paused) tick(dt);
   if (game.active) renderFrame(dt);
 }

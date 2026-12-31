@@ -360,7 +360,15 @@ input[type=range] { accent-color: #c0392b; }
   width: 4.6cqw; padding: 0.2cqw 0; text-align: center; background: #1a110a;
   font-family: Georgia, 'Times New Roman', serif; font-size: 1.35cqw; color: #f0e4c8;
 }
-.ctl-sens, .ctl-bright { overflow: visible; background: #1a110a; padding: 0 0.6cqw; border: 1px solid #6b4c2a; border-radius: 2px; }
+.ctl-sens, .ctl-bright, .ctl-master, .ctl-music, .ctl-effects { overflow: visible; background: #1a110a; padding: 0 0.6cqw; border: 1px solid #6b4c2a; border-radius: 2px; }
+.ctl-master { left: 50.4%; top: 37%; width: 13.2%; height: 2.6%; }
+.ctl-music { left: 50.4%; top: 40.7%; width: 13.2%; height: 2.6%; }
+.ctl-effects { left: 50.4%; top: 44.4%; width: 13.2%; height: 2.6%; }
+.ctl-invert { left: 50.6%; top: 52.6%; width: 15.8%; height: 3.2%; }
+.ctl-lang { left: 50.6%; top: 63.8%; width: 15.8%; height: 3.2%; }
+.hit-reset { left: 16%; top: 68.2%; width: 38%; height: 5%; }
+.hit-apply { left: 60%; top: 78%; width: 12%; height: 6.2%; }
+
 /* unsichtbarer Knopf auf der gemalten Zeile "Steuerung" */
 .hit {
   position: absolute; margin: 0; padding: 0; border: 0; border-radius: 0;

@@ -88,6 +88,30 @@
       <h1>Einstellungen</h1>
 
       <!-- Regler sitzen genau auf den gemalten Zeilen des Bildes -->
+      <div class="ctl ctl-master">
+        <input id="master" type="range" min="0" max="1" step="0.05" aria-label="Master-Lautstärke" />
+        <span id="masterVal" class="val"></span>
+      </div>
+      <div class="ctl ctl-music">
+        <input id="music" type="range" min="0" max="1" step="0.05" aria-label="Musik-Lautstärke" />
+        <span id="musicVal" class="val"></span>
+      </div>
+      <div class="ctl ctl-effects">
+        <input id="effects" type="range" min="0" max="1" step="0.05" aria-label="Effekt-Lautstärke" />
+        <span id="effectsVal" class="val"></span>
+      </div>
+      <div class="ctl ctl-invert">
+        <select id="invert" aria-label="Invertierte Maus">
+          <option value="0">Aus</option>
+          <option value="1">An</option>
+        </select>
+      </div>
+      <div class="ctl ctl-lang">
+        <select id="lang" aria-label="Sprache">
+          <option value="de">Deutsch</option>
+        </select>
+      </div>
+
       <div class="ctl ctl-quality">
         <select id="quality" aria-label="Grafikqualität">
           <option value="hoch">Hoch (Standard)</option>
@@ -116,6 +140,8 @@
         <p id="micMsg" class="msg"></p>
       </div>
 
+      <button id="btnReset" class="hit hit-reset" aria-label="Auf Standardeinstellungen zurücksetzen">Auf Standardeinstellungen zurücksetzen</button>
+      <button id="btnApply" class="hit hit-apply" aria-label="Anwenden">Anwenden</button>
       <button id="btnBackSettings" class="settings-back">Zurück</button>
     </div>
   </section>
