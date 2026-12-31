@@ -54,11 +54,17 @@ export const SCRIPTS = {
   // Kapitel 7 · Szene 10: das Finale am Morgen (vereinfacht, ein Weg)
   7: [
     { at: 1, say: 'Morgengrauen. Die Vögel kehren zurück. Lukas ist nicht im Haus.' },
-    { at: 14, say: 'Am Waldweg klopft es: Jonas, mach auf. Ich bin es. Achte auf die Hände: Lukas blutet, das Wesen nicht.' },
+    { at: 14, say: 'Am Waldweg klopft es: Jonas, mach auf. Ich bin es. Achte auf die Hände: Lukas blutet, das Wesen nicht.',
+      choice: { q: 'Die Haustür. Öffnest du sie?', options: [
+        { key: '1', label: 'Tür öffnen', ending: 'bad' },
+        { key: '2', label: 'Nicht öffnen', reply: 'Du bleibst still. Die Schritte gehen weiter Richtung Wald.' },
+      ] } },
     { at: 30, say: 'Der Weg zur Quelle. Am Steinbecken liegt Lukas, bewusstlos. Der Hirsch steht auf dem Felsen.', watch: 3 },
-    { at: 46, say: 'Sprich an der Quelle den Namen des Tieres aus. Der Nebel steigt.' },
-    { at: 58, say: 'Der Hirsch neigt den Kopf und geht in den Wald. Lukas öffnet die Augen.' },
-    { at: 70, say: 'Lukas: Es hat gereicht. Eine Nachricht von Mama: Gute Fahrt. Ich bin froh, dass du lebst.' },
-    { at: 84, end: true },
+    { at: 46, say: 'Der Nebel steigt. Du hast einen Moment, bevor sich der Hirsch rührt.',
+      choice: { q: 'Was tust du an der Quelle?', options: [
+        { key: '1', label: 'Den Namen des Tieres aussprechen', ending: 'good' },
+        { key: '2', label: 'Lukas helfen, ohne etwas zu sagen', ending: 'bad' },
+        { key: '3', label: 'Den Stein auf das Steinbecken legen', ending: 'secret' },
+      ] } },
   ],
 };

@@ -319,3 +319,18 @@ select {
 @keyframes lpShake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 
 input[type=range] { accent-color: #c0392b; }
+
+#choiceBox {
+  position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%);
+  min-width: 320px; max-width: 80%; padding: 14px 22px; text-align: center;
+  background: rgba(5, 8, 12, 0.85); border: 1px solid #3a4a5c; border-radius: 6px; color: #e8ecf2;
+}
+.choice-q { font-size: 18px; margin-bottom: 8px; }
+.choice-opt { font-size: 16px; color: #cfd8e3; margin-top: 4px; }
+#endingBox {
+  position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; padding: 24px; text-align: center;
+  background: rgba(3, 5, 8, 0.93); color: #e8ecf2;
+}
+#endingBox h2 { font-weight: 500; letter-spacing: 0.08em; margin: 0 0 16px; }
+#endingBox p { max-width: 640px; line-height: 1.5; color: #b8c3d0; white-space: pre-line; }

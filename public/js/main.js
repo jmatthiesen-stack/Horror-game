@@ -370,6 +370,7 @@ function initUI() {
       laptopKey(e);
       return;
     }
+    if (game.choice && game.active && !game.paused && pickChoice(e.code)) return;
     if (!game.active || game.paused) return;
     if (KEYMAP[e.code]) input[KEYMAP[e.code]] = true;
     if (e.repeat) return;
@@ -658,7 +659,10 @@ function startGame(chapter) {
   game.active = true;
   game.paused = true; // Start mit Pause-Fenster ("Bereit?"), Klick startet
   game.elapsed = 0;
-  game.graceT = 15; // Ankommen, Umsehen, erst dann jagt der Gegner
+  game.graceT = 15;
+  game.choice = null;
+  game.endingT = 0;
+  hideChoiceUI(); // Ankommen, Umsehen, erst dann jagt der Gegner
   game.messages = [];
   game.remotes.clear();
   game.pendingCaught = [];
@@ -744,6 +748,9 @@ function endFlyover() {
 }
 
 function exitGame(keepNet) {
+  game.choice = null;
+  game.endingT = 0;
+  hideChoiceUI();
   game.active = false;
   game.paused = false;
   for (const k in input) input[k] = false;
@@ -768,6 +775,63 @@ function exitGame(keepNet) {
 }
 
 // prio: Skriptzeilen (2) werden nicht von Hinweisen (1) überschrieben, solange sie noch laufen
+// ----- Entscheidungen und Enden (Kapitel 7) -----
+const ENDINGS = {
+  good: { title: 'Der Wald lässt los', text: 'Nebel, Wind, ein Hirsch auf dem Felsen. Er neigt den Kopf und geht in den Wald. Lukas öffnet die Augen: „Es hat gereicht.“' },
+  bad: { title: 'Die Tür öffnet sich von innen', text: 'Schritte im Haus. Dunkelheit. Dein Blick fällt auf den Stein in deiner Hand. Das Bild friert ein.\n\nDer Gezeichnete wurde gefunden.' },
+  secret: { title: 'Der nächste Wächter', text: 'Schritte im Wald, die nicht deine sind. Deine Hände werden grau-braun und rindenartig. Auf dem Felsen stehst du selbst, mit Geweih-Ästen.\n\nEine Stimme im Kopf: „Jetzt bist du an der Reihe.“' },
+};
+
+function hideChoiceUI() {
+  $('choiceBox').classList.add('hidden');
+  $('endingBox').classList.add('hidden');
+}
+
+function showChoice(ch) {
+  game.choice = ch;
+  const box = $('choiceBox');
+  box.replaceChildren();
+  const q = document.createElement('div');
+  q.className = 'choice-q';
+  q.textContent = ch.q;
+  box.appendChild(q);
+  for (const o of ch.options) {
+    const d = document.createElement('div');
+    d.className = 'choice-opt';
+    d.textContent = `[${o.key}] ${o.label}`;
+    box.appendChild(d);
+  }
+  box.classList.remove('hidden');
+}
+
+// Taste 1-3 wählt aus. Im Mehrspieler entscheidet nur der Host.
+function pickChoice(code) {
+  const ch = game.choice;
+  if (!ch) return false;
+  const o = ch.options.find((x) => code === 'Digit' + x.key || code === 'Numpad' + x.key);
+  if (!o) return false;
+  if (net && !isHost()) return true;
+  game.choice = null;
+  $('choiceBox').classList.add('hidden');
+  if (o.ending) startEnding(o.ending);
+  else if (o.reply) say(o.reply, 4, 2);
+  return true;
+}
+
+// Ende zeigen, nach einigen Sekunden das Kapitel abschließen
+function startEnding(kind) {
+  const e = ENDINGS[kind];
+  const box = $('endingBox');
+  box.replaceChildren();
+  const h = document.createElement('h2');
+  h.textContent = e.title;
+  const p = document.createElement('p');
+  p.textContent = e.text;
+  box.append(h, p);
+  box.classList.remove('hidden');
+  game.endingT = 9;
+}
+
 function say(text, secs = 3.5, prio = 1) {
   if (!settings.subs) return;
   if (game.subtitleT > 0 && prio < game.subtitlePrio) return;
@@ -848,11 +912,25 @@ function laptopKey(e) {
 
 // Skript-Ereignisse nach Zeit abspielen
 function runScript(dt) {
+  if (game.choice) return; // Entscheidung offen: die Zeit steht
+  if (game.endingT > 0) {
+    game.endingT -= dt;
+    if (game.endingT <= 0) {
+      game.endingT = 0;
+      hideChoiceUI();
+      if (isHost()) {
+        if (net) net.send({ t: 'end' });
+        else onEnd();
+      }
+    }
+    return;
+  }
   const s = game.script;
   if (s) {
     while (s.idx < s.events.length && game.elapsed >= s.events[s.idx].at) {
       const ev = s.events[s.idx++];
       if (ev.say) say(ev.say, Math.max(6, ev.say.length / 14), 2); // Lesezeit nach Länge, Skriptzeile hat Vorrang
+      if (ev.choice) { showChoice(ev.choice); return; } // Skript wartet auf die Entscheidung
       if (ev.watch) game.watchT = ev.watch;
       if (ev.end && isHost()) {
         // Letzter Schritt des Skripts: Kapitel ist beendet

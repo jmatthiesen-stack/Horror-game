@@ -16,6 +16,32 @@ const CAB_X = 16;   // Hütte
 const CAB_Z = -22;
 
 // models: { van, cabin, trees: [A, B] } aus den Blender-GLB-Dateien, oder null (dann Boxen)
+// Teile eines Blender-Baums (Stamm, Blätter) samt Position relativ zur Wurzel
+function collectTreeParts(template) {
+  template.updateWorldMatrix(true, true);
+  const inv = new THREE.Matrix4().copy(template.matrixWorld).invert();
+  const parts = [];
+  template.traverse((o) => {
+    if (o.isMesh) parts.push({ geo: o.geometry, mat: o.material, rel: new THREE.Matrix4().copy(inv).multiply(o.matrixWorld) });
+  });
+  return parts;
+}
+
+// Alle Bäume einer Variante als InstancedMesh: ein Draw Call pro Teil statt eines Objekts pro Baum
+function flushTrees(root, treeParts, treeMats) {
+  treeParts.forEach((parts, v) => {
+    const list = treeMats[v];
+    if (!list.length) return;
+    for (const p of parts) {
+      const im = new THREE.InstancedMesh(p.geo, p.mat, list.length);
+      list.forEach((tm, i) => im.setMatrixAt(i, new THREE.Matrix4().multiplyMatrices(tm, p.rel)));
+      im.instanceMatrix.needsUpdate = true;
+      im.computeBoundingSphere();
+      root.add(im);
+    }
+  });
+}
+
 export function buildWorld(root, chapter, models = null) {
   const colliders = [];   // Hindernisse: { type:'rect', ... } oder { type:'circle', ... }
   const items = [];       // Gegenstände zum Aufheben
@@ -80,17 +106,18 @@ export function buildWorld(root, chapter, models = null) {
     { x: 0, z: -2, r: 5 },
   ];
   const trunkMat = mat(0x2a1f16), leafMat = mat(0x0d1d12);
+  const treeParts = models?.trees?.length ? models.trees.map(collectTreeParts) : null;
+  const treeMats = treeParts ? treeParts.map(() => []) : null;
   for (let i = 0; i < 420; i++) {
     const x = (rand() - 0.5) * 170, z = (rand() - 0.5) * 170;
     if (safe.some((s) => Math.hypot(x - s.x, z - s.z) < s.r)) continue;
     const s = 0.8 + rand() * 0.9;
-    if (models?.trees?.length) {
-      // Blender-Baum (zwei Varianten), zufällig gedreht und skaliert
-      const t = models.trees[Math.floor(rand() * models.trees.length)].clone();
-      t.position.set(x, 0, z);
-      t.rotation.y = rand() * Math.PI * 2;
-      t.scale.setScalar(s * 1.08);
-      root.add(t);
+    if (treeParts) {
+      // Blender-Baum (zwei Varianten), zufällig gedreht und skaliert; wird unten gesammelt eingefügt
+      const v = Math.floor(rand() * treeParts.length);
+      const quat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * Math.PI * 2);
+      const k = s * 1.08;
+      treeMats[v].push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), quat, new THREE.Vector3(k, k, k)));
     } else {
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.26 * s, 5 * s, 6), trunkMat);
       trunk.position.set(x, 2.5 * s, z);
@@ -100,6 +127,7 @@ export function buildWorld(root, chapter, models = null) {
     }
     colliders.push({ type: 'circle', x, z, r: 0.35 * s });
   }
+  if (treeParts) flushTrees(root, treeParts, treeMats);
 
   // ---------- Campingbus ----------
   vanBlock(0, 0.3, VAN_Z, 2.2, 2.5, 5.2, 0xb9b3a4);                 // Karosserie
