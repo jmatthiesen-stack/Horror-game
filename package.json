@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node server.js",
     "desktop": "electron .",
+    "build:linux": "electron-packager . BlackwoodForest --platform=linux --arch=x64 --out=dist --overwrite --prune=true --app-version=0.2.0",
     "build:win": "electron-packager . BlackwoodForest --platform=win32 --arch=x64 --out=dist --overwrite --prune=true --app-version=0.2.0 --win32metadata.ProductName=\"The Curse of Blackwood Forest\""
   },
   "dependencies": {

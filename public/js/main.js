@@ -377,7 +377,16 @@ function initUI() {
   $('intro').addEventListener('click', advanceIntro);
 
   // ----- Pause / Spiel -----
-  $('btnResume').onclick = () => canvas.requestPointerLock();
+  // Weiter setzt das Spiel sofort fort. Der Mausfang kann fehlschlagen (Electron, Linux, Fenster ohne Fokus),
+  // dann spielt man eben ohne Mausfang weiter und klickt ins Bild. Vorher blieb der Bildschirm "Bereit?" stehen.
+  $('btnResume').onclick = () => {
+    game.paused = false;
+    $('pause').classList.add('hidden');
+    canvas.requestPointerLock?.();
+  };
+  document.addEventListener('pointerlockerror', () => {
+    if (game.active) say('Die Maus konnte nicht gefangen werden. Klicke ins Bild, um umzusehen.', 5, 2);
+  });
   $('btnQuit').onclick = () => {
     exitGame(false);
     showMenu();

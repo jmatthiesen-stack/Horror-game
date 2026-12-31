@@ -1,0 +1,40 @@
+name: Linux-Build
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Abhängigkeiten installieren
+        run: npm install
+
+      - name: Linux-Programm bauen
+        run: npm run build:linux
+
+      - name: Ordner packen
+        run: tar -czf BlackwoodForest-Linux.tar.gz -C dist BlackwoodForest-linux-x64
+
+      - name: Als Download im Actions-Lauf ablegen
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlackwoodForest-Linux
+          path: BlackwoodForest-Linux.tar.gz
+
+      - name: Bei Versions-Tag als Release veröffentlichen
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: BlackwoodForest-Linux.tar.gz
