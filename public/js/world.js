@@ -157,6 +157,21 @@ export function buildWorld(root, chapter, models = null) {
     return f;
   }
 
+  // Tür, die man öffnen und schließen kann. Geschlossen ist sie ein Hindernis.
+  function makeDoor(mesh, collider) {
+    const d = {
+      mesh, collider, open: false,
+      setOpen(o) {
+        d.open = o;
+        mesh.visible = !o;
+        const i = colliders.indexOf(collider);
+        if (o && i >= 0) colliders.splice(i, 1);
+        if (!o && i < 0) colliders.push(collider);
+      },
+    };
+    return d;
+  }
+
   // ---------- Boden ----------
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), groundMaterial());
   ground.rotation.x = -Math.PI / 2;
@@ -213,7 +228,16 @@ export function buildWorld(root, chapter, models = null) {
   }
 
   // ---------- Campingbus ----------
-  vanBlock(0, 0.3, VAN_Z, 2.2, 2.5, 5.2, 0xb9b3a4);                 // Karosserie
+  // Karosserie als Wände, damit man innen sitzen kann
+  vanBlock(-1.05, 0.3, VAN_Z, 0.1, 2.5, 5.2, 0xb9b3a4);             // linke Wand
+  vanBlock(1.05, 0.3, VAN_Z, 0.1, 2.5, 5.2, 0xb9b3a4);              // rechte Wand
+  vanBlock(0, 0.3, VAN_Z - 2.55, 2.2, 2.5, 0.1, 0xb9b3a4);          // vordere Wand
+  vanBlock(-0.825, 0.3, VAN_Z + 2.55, 0.55, 2.5, 0.1, 0xb9b3a4);    // hintere Wand links
+  vanBlock(0.825, 0.3, VAN_Z + 2.55, 0.55, 2.5, 0.1, 0xb9b3a4);     // hintere Wand rechts
+  vanBlock(0, 2.8, VAN_Z, 2.2, 0.1, 5.2, 0xa9a394, false);          // Dach
+  // Hecktür: man öffnet sie von außen und steigt ein
+  const vanDoorBlock = block(0, 0.3, VAN_Z + 2.55, 1.1, 2.5, 0.1, 0xc9c3b4);
+  const vanDoor = makeDoor(vanDoorBlock.mesh, vanDoorBlock.collider);
   vanBlock(0, 2.8, VAN_Z + 0.6, 2.0, 0.3, 3.2, 0xa9a394, false);    // Dachaufbau
   vanBlock(1.11, 1.4, VAN_Z + 1.2, 0.02, 0.7, 1.6, 0x1b2430, false); // Seitenfenster
   for (const [wx, wz] of [[-1.0, -1.6], [1.0, -1.6], [-1.0, 1.9], [1.0, 1.9]]) {
@@ -227,7 +251,12 @@ export function buildWorld(root, chapter, models = null) {
   item('key', -1.7, 0.8, VAN_Z + 0.4, 0.2, 0.03, 0.08, 0xc9a13a);
 
   // Feste Stellen
-  fixture('hide', 0.4, VAN_Z + 1.6, { label: 'im Van' });
+  // Versteck im Bus: von außen die Hecktür öffnen, einsteigen, Tür von innen schließen
+  fixture('hide', 0, VAN_Z + 3.4, {
+    label: 'im Campingbus',
+    inside: { x: 0, z: VAN_Z + 1.6, yaw: Math.PI },
+    door: vanDoor,
+  });
 
   // ---------- Hütte ----------
   const wallCol = 0x4a3524;
@@ -256,9 +285,19 @@ export function buildWorld(root, chapter, models = null) {
   fixture('door', 15.875, CAB_Z + 2.5);
 
   // Möbel
-  block(17.5, 0, CAB_Z - 1.6 - 0.8, 1.6, 2.1, 0.8, 0x5a3f2a);     // Schrank
+  // Schrank mit Innenraum: Rückwand, Seiten, Dach, Tür vorne
+  block(17.5, 0, CAB_Z - 2.35, 1.6, 2.1, 0.1, 0x5a3f2a);            // Rückwand
+  block(16.75, 0, CAB_Z - 2.0, 0.1, 2.1, 0.7, 0x5a3f2a);            // linke Seite
+  block(18.25, 0, CAB_Z - 2.0, 0.1, 2.1, 0.7, 0x5a3f2a);            // rechte Seite
+  block(17.5, 2.0, CAB_Z - 2.0, 1.6, 0.1, 0.7, 0x5a3f2a, false);    // Dach
+  const cupDoorBlock = block(17.5, 0, CAB_Z - 1.6, 1.6, 2.1, 0.1, 0x6b4a2e);
+  const cupDoor = makeDoor(cupDoorBlock.mesh, cupDoorBlock.collider);
   block(14.4, 0, CAB_Z - 0.6, 2.0, 0.5, 1.0, 0x33281e);            // Liege
-  fixture('hide', 17.5, CAB_Z - 1.1, { label: 'am Schrank' }); // vor dem Schrank, nicht in seiner Box
+  fixture('hide', 17.5, CAB_Z - 0.7, {
+    label: 'im Schrank',
+    inside: { x: 17.5, z: CAB_Z - 2.0, yaw: Math.PI },
+    door: cupDoor,
+  });
 
   // Auto (Kombi) neben dem Campingbus: Kollision immer, Modell nur wenn geladen
   const carBox = block(-5.5, 0, -14, 2.1, 1.6, 4.8, 0x3a3f44, true);

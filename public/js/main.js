@@ -807,6 +807,11 @@ function startGame(chapter) {
   game.world = buildWorld(root, chapter, useModels);
   if (useModels) {
     const van = useModels.van.clone();
+    // Innen sieht man die Innenseiten des Modells
+    van.traverse((o) => {
+      if (!o.material) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.side = THREE.DoubleSide;
+    });
     van.position.set(game.world.vanPos.x, 0, game.world.vanPos.z);
     root.add(van);
     const cabin = useModels.cabin.clone();
@@ -1127,6 +1132,11 @@ function findTarget() {
   return best;
 }
 
+// Steht der Spieler innen in diesem Versteck?
+function isInside(t) {
+  return Math.hypot(player.pos.x - t.inside.x, player.pos.z - t.inside.z) < 1.0;
+}
+
 function labelFor(t) {
   switch (t.kind) {
     case 'bag': return 'Gepäck aufnehmen';
@@ -1135,8 +1145,12 @@ function labelFor(t) {
     case 'door':
       if (game.world.door.locked) return player.hasKey ? 'Tür aufschließen' : 'Tür (verschlossen)';
       return game.world.door.open ? 'Tür schließen' : 'Tür öffnen';
-    case 'hide':
-      return player.hidden ? 'Aus dem Versteck kommen' : `Verstecken (${t.label})`;
+    case 'hide': {
+      if (player.hidden) return 'Tür öffnen und rauskommen';
+      if (!t.door.open) return `Tür öffnen (${t.label})`;
+      if (isInside(t)) return 'Tür schließen und verstecken';
+      return `${t.label} einsteigen`;
+    }
     case 'ignition': return t.label;
     case 'journal': return 'Jagdbuch aufnehmen';
     case 'shovel': return 'Schaufel aufnehmen';
@@ -1202,12 +1216,24 @@ function interact() {
       return;
     }
     case 'hide':
+      // Tür auf und rauskommen; Tür auf ist ohne Versteck, erst die Tür von innen schließt
       if (player.hidden) {
+        t.door.setOpen(true);
         player.unhide();
-        return say('Du kommst aus dem Versteck.');
+        return say('Du öffnest die Tür. Du bist wieder sichtbar.');
       }
-      player.hideAt(t);
-      return say('Du duckst dich und hältst den Atem.');
+      if (!t.door.open) {
+        t.door.setOpen(true);
+        return say('Du öffnest die Tür.');
+      }
+      if (isInside(t)) {
+        t.door.setOpen(false);
+        player.hideAt(t.inside);
+        return say('Du schließt die Tür. Jetzt hältst du den Atem. Dein Mikrofon ist aktiv.', 5);
+      }
+      player.pos.set(t.inside.x, 0, t.inside.z);
+      player.yaw = t.inside.yaw;
+      return say('Du steigst hinein. Schließ die Tür von innen, dann bist du versteckt.', 5);
     case 'cabin':
       if (!game.world.door.open) return say('Die Tür ist zu. Schließ sie erst auf und öffne sie.');
       if (net && !net.isHost) return say('Nur der Host kann die Runde beenden.');
