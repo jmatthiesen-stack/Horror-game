@@ -160,6 +160,8 @@ const game = {
   pendingCaught: [],
   elapsed: 0,
   subtitleT: 0,
+  subtitlePrio: 0,
+  graceT: 0, // Sekunden am Kapitelanfang, in denen der Gegner noch nicht jagt
   messages: [],           // Handy-Nachrichten (kommen mit der Story)
 };
 
@@ -187,6 +189,13 @@ function initThree() {
   const moon = new THREE.DirectionalLight(0x8aa0c8, 0.5);
   moon.position.set(-30, 60, 20);
   scene.add(moon);
+  // Sichtbarer Mond am Himmel (ohne Nebel, damit er nicht im Dunst verschwindet)
+  const moonDisc = new THREE.Mesh(
+    new THREE.SphereGeometry(4, 24, 16),
+    new THREE.MeshBasicMaterial({ color: 0xdfe8ff, fog: false })
+  );
+  moonDisc.position.set(60, 75, -120);
+  scene.add(moonDisc);
 
   // Bewegungsunschärfe: Nachleuchten der letzten Bilder, je schneller man sich bewegt
   composer = new EffectComposer(renderer);
@@ -649,6 +658,7 @@ function startGame(chapter) {
   game.active = true;
   game.paused = true; // Start mit Pause-Fenster ("Bereit?"), Klick startet
   game.elapsed = 0;
+  game.graceT = 15; // Ankommen, Umsehen, erst dann jagt der Gegner
   game.messages = [];
   game.remotes.clear();
   game.pendingCaught = [];
@@ -757,10 +767,13 @@ function exitGame(keepNet) {
   }
 }
 
-function say(text, secs = 3.5) {
+// prio: Skriptzeilen (2) werden nicht von Hinweisen (1) überschrieben, solange sie noch laufen
+function say(text, secs = 3.5, prio = 1) {
   if (!settings.subs) return;
+  if (game.subtitleT > 0 && prio < game.subtitlePrio) return;
   $('subtitle').textContent = text;
   game.subtitleT = secs;
+  game.subtitlePrio = prio;
 }
 
 // ----- Laptop von Jonas -----
@@ -839,7 +852,7 @@ function runScript(dt) {
   if (s) {
     while (s.idx < s.events.length && game.elapsed >= s.events[s.idx].at) {
       const ev = s.events[s.idx++];
-      if (ev.say) say(ev.say, Math.max(6, ev.say.length / 14)); // Lesezeit nach Länge
+      if (ev.say) say(ev.say, Math.max(6, ev.say.length / 14), 2); // Lesezeit nach Länge, Skriptzeile hat Vorrang
       if (ev.watch) game.watchT = ev.watch;
       if (ev.end && isHost()) {
         // Letzter Schritt des Skripts: Kapitel ist beendet
@@ -861,7 +874,8 @@ function runScript(dt) {
 function onCaught() {
   if (player.invuln > 0) return;
   player.respawn(game.world.spawn);
-  say('Er hat dich gefunden. Du wachst beim Campingbus wieder auf.', 4.5);
+  game.graceT = 6; // nach dem Aufwachen nicht sofort wieder erwischt werden
+  say('Er hat dich gefunden. Du wachst beim Campingbus wieder auf.', 4.5, 1);
 }
 
 function findTarget() {
@@ -1035,8 +1049,9 @@ function tick(dt) {
 
   // Gegner: nur der Host rechnet die KI
   const id = myId();
+  if (game.graceT > 0) game.graceT -= dt;
   if (isHost()) {
-    const humans = [{ id, ...myStateData() }, ...remoteHumans()];
+    const humans = game.graceT > 0 ? [] : [{ id, ...myStateData() }, ...remoteHumans()];
     const caught = game.enemy.update(dt, humans, game.world.colliders);
     if (caught.length && net) game.pendingCaught.push(...caught); // nur im Mehrspieler nötig
     if (caught.includes(id)) onCaught();
@@ -1067,7 +1082,10 @@ function tick(dt) {
   // Untertitel ausblenden
   if (game.subtitleT > 0) {
     game.subtitleT -= dt;
-    if (game.subtitleT <= 0) $('subtitle').textContent = '';
+    if (game.subtitleT <= 0) {
+      $('subtitle').textContent = '';
+      game.subtitlePrio = 0;
+    }
   }
 
   if (player.phoneOpen) refreshPhone();
