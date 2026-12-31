@@ -21,6 +21,8 @@ import { Player } from './player.js';
 import { Stalker } from './enemy.js';
 import { Mic, micZone } from './mic.js';
 import { Net } from './net.js';
+import { startDrive } from './drive.js';
+import { askChoice, cancelChoice } from './dialog.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -150,20 +152,11 @@ function saveSettings() {
   }
 }
 
-// Text der Zwischensequenz von Kapitel 1 (Die Fahrt)
-const INTRO_LINES = [
-  'Die Straße ist leer. Lukas fährt, die Musik ist aus.',
-  'Der Wald wird dichter. Jonas sieht aus dem Fenster.',
-  'Plötzlich steht ein Reh im Scheinwerferlicht.',
-  'Ein dumpfer Schlag. Dann Stille.',
-  'Lukas sagt: „Wir fahren weiter.“ Jonas sieht nicht zurück.',
-];
 
 let renderer, scene, camera, root, player;
 let net = null;          // Serververbindung; null = alleine spielen
 let lobby = null;        // letzter bekannter Lobby-Stand
 let selectedChapter = 1;
-let introIndex = 0;
 
 const game = {
   active: false,
@@ -422,7 +415,7 @@ function initUI() {
   $('btnBackCredits').onclick = () => showMenu();
 
   // ----- Zwischensequenz -----
-  $('intro').addEventListener('click', advanceIntro);
+  $('intro').addEventListener('click', () => drive?.lock());
 
   // ----- Pause / Spiel -----
   // Weiter setzt das Spiel sofort fort. Der Mausfang kann fehlschlagen (Electron, Linux, Fenster ohne Fokus),
@@ -446,10 +439,7 @@ function initUI() {
 
   // Tastatur im Spiel
   document.addEventListener('keydown', (e) => {
-    if (isIntroVisible()) {
-      if (['Enter', 'Space', 'KeyE'].includes(e.code) && !e.repeat) advanceIntro();
-      return;
-    }
+    if (isIntroVisible()) return; // Fahrt: Q für das Handy steuert drive.js selbst
     if (game.cine) {
       if (['Enter', 'Space', 'Escape'].includes(e.code)) endFlyover();
       return;
@@ -771,28 +761,20 @@ async function startChapter(ch) {
   }
 }
 
+// Kapitel 1: die Fahrt (drive.js). Am Ende geht es in den Wald, also Kapitel 2.
+let drive = null;
 function startIntro() {
-  introIndex = 0;
-  audioRadio(true);
   showScreen('intro');
-  renderIntro();
-}
-
-function renderIntro() {
-  $('introText').textContent = INTRO_LINES[introIndex];
-  $('introNext').textContent = introIndex < INTRO_LINES.length - 1 ? 'Weiter · Klick oder Leertaste' : 'Weiter in den Wald · Klick oder Leertaste';
-}
-
-function advanceIntro() {
-  if (!isIntroVisible()) return;
-  introIndex++;
-  if (introIndex >= INTRO_LINES.length) {
-    audioRadio(false);
-    completeChapter(1);
-    startGame(2);
-    return;
-  }
-  renderIntro();
+  drive = startDrive({
+    renderer, camera, canvas,
+    onRadio: audioRadio,
+    onBottle: () => audioSound('noise'),
+    onEnd: () => {
+      drive = null;
+      completeChapter(1);
+      startGame(2);
+    },
+  });
 }
 
 function startGame(chapter) {
@@ -897,6 +879,7 @@ function endFlyover() {
 
 function exitGame(keepNet) {
   audioHeart(0);
+  cancelChoice();
   audioMusic(false);
   game.choice = null;
   game.endingT = 0;
@@ -1104,7 +1087,10 @@ function runScript(dt) {
         else onEnd();
         return;
       }
-      if (ev.msg) receiveMessage(ev.msg);
+      if (ev.msg) {
+        receiveMessage(ev.msg);
+        if (ev.reply) askChoice('Antworten?', ev.reply, 15).then((i) => { if (i >= 0) say(`Du: „${ev.reply[i]}“`, 4, 2); });
+      }
       if (ev.noise) audioSound('noise');
       if (ev.noise && isHost() && game.enemy) {
         // Geräusch in der Nähe: der Gegner geht dorthin, wo der Spieler steht (versetzt)
