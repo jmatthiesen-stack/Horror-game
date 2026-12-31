@@ -27,6 +27,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 540,
     title: 'The Curse of Blackwood Forest',
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
     backgroundColor: '#05070a',
     autoHideMenuBar: true,
     webPreferences: {
