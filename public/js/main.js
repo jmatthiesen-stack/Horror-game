@@ -174,6 +174,9 @@ const game = {
   messages: [],           // Handy-Nachrichten (kommen mit der Story)
 };
 
+// Was der Spieler über die Kapitel hinweg bei sich hat (wird bei „Neues Spiel“ zurückgesetzt)
+const story = { shovel: false, stone: false, buried: false };
+
 const myId = () => (net && net.id) || 'solo';
 const isHost = () => !net || net.isHost;
 const setMsg = (id, text) => { $(id).textContent = text; };
@@ -239,7 +242,10 @@ function initUI() {
   document.addEventListener('keydown', () => audioInit(settings), { once: true });
 
   // ----- Hauptmenü -----
-  $('btnNew').onclick = () => goFromMenu(MENU_CAM.newGame, openChapterSelect);
+  $('btnNew').onclick = () => {
+    Object.assign(story, { shovel: false, stone: false, buried: false });
+    goFromMenu(MENU_CAM.newGame, openChapterSelect);
+  };
   $('btnContinue').onclick = () => goFromMenu(MENU_CAM.newGame, openChapterSelect);
   $('btnLoad').onclick = () => setMsg('menuMsg', 'Kein eigener Speicherstand nötig: Der Fortschritt wird automatisch gespeichert, freigeschaltete Kapitel bleiben erhalten.');
   $('btnMulti').onclick = () => goFromMenu(MENU_CAM.multi, () => { setMsg('multiMsg', ''); showScreen('multi'); });
@@ -921,6 +927,10 @@ function pickChoice(code) {
   const o = ch.options.find((x) => code === 'Digit' + x.key || code === 'Numpad' + x.key);
   if (!o) return false;
   if (net && !isHost()) return true;
+  if (o.need && !story[o.need]) {
+    say(o.needReply, 4, 2);   // Wahl bleibt offen
+    return true;
+  }
   game.choice = null;
   $('choiceBox').classList.add('hidden');
   if (o.ending) startEnding(o.ending);
@@ -1112,6 +1122,11 @@ function labelFor(t) {
       return player.hidden ? 'Aus dem Versteck kommen' : `Verstecken (${t.label})`;
     case 'ignition': return t.label;
     case 'journal': return 'Jagdbuch aufnehmen';
+    case 'shovel': return 'Schaufel aufnehmen';
+    case 'stone': return 'Stein aufnehmen';
+    case 'grave':
+      if (story.buried) return 'Grab (zugeschüttet)';
+      return story.shovel ? 'Reh begraben' : 'Reh begraben (Schaufel nötig)';
     case 'laptop': return t.label;
     case 'cabin': return game.world.door.open ? t.label : 'Hütte (Tür ist zu)';
     default: return '';
@@ -1143,6 +1158,22 @@ function interact() {
       t.mesh.visible = false;
       player.hasKey = true;
       return say('Ein Schlüssel. Vielleicht für die Hütte.');
+    case 'shovel':
+      t.taken = true;
+      t.mesh.visible = false;
+      story.shovel = true;
+      return say('Eine verrostete Schaufel. Sie reicht, um etwas zu begraben.', 5);
+    case 'stone':
+      t.taken = true;
+      t.mesh.visible = false;
+      story.stone = true;
+      return say('Ein flacher, kalter Stein. Er fühlt sich an wie der, den du damals in der Hand hattest.', 5);
+    case 'grave':
+      if (story.buried) return say('Das Grab ist zugeschüttet. Es ist still.');
+      if (!story.shovel) return say('Du bräuchtest eine Schaufel.');
+      story.buried = true;
+      if (t.mound) t.mound.visible = true;
+      return say('Du schaufelst Erde und Laub über das Reh. Für einen Moment ist der Wald still.', 6);
     case 'door': {
       const door = game.world.door;
       if (door.locked) {
@@ -1240,7 +1271,8 @@ function updateHud(micLevel) {
   $('batBar').style.width = `${player.battery * 100}%`;
   $('stamBar').style.width = `${player.stamina * 100}%`;
   $('batText').textContent = `(${player.spareBatteries} Ersatz)`;
-  $('invText').textContent = `Gepäck: ${player.carryingBag ? 'in der Hand' : '–'} · Schlüssel: ${player.hasKey ? 'ja' : '–'}`;
+  $('invText').textContent = `Gepäck: ${player.carryingBag ? 'in der Hand' : '–'} · Schlüssel: ${player.hasKey ? 'ja' : '–'}`
+    + (story.shovel ? ' · Schaufel: ja' : '') + (story.stone ? ' · Stein: ja' : '');
 
   const status = [];
   if (player.hidden) status.push('Du bist versteckt.');

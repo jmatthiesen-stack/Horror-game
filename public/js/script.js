@@ -62,9 +62,11 @@ export const SCRIPTS = {
     { at: 30, say: 'Der Weg zur Quelle. Am Steinbecken liegt Lukas, bewusstlos. Der Hirsch steht auf dem Felsen.', watch: 3 },
     { at: 46, say: 'Der Nebel steigt. Du hast einen Moment, bevor sich der Hirsch rührt.',
       choice: { q: 'Was tust du an der Quelle?', options: [
-        { key: '1', label: 'Den Namen des Tieres aussprechen', ending: 'good' },
+        { key: '1', label: 'Den Namen des Tieres aussprechen', ending: 'good', need: 'buried',
+          needReply: 'Du kannst den Namen nicht sagen, solange das Reh ungeschützt im Schilf liegt.' },
         { key: '2', label: 'Lukas helfen, ohne etwas zu sagen', ending: 'bad' },
-        { key: '3', label: 'Den Stein auf das Steinbecken legen', ending: 'secret' },
+        { key: '3', label: 'Den Stein auf das Steinbecken legen', ending: 'secret', need: 'stone',
+          needReply: 'Du hast keinen Stein bei dir. Hier liegt nur Laub.' },
       ] } },
   ],
 };

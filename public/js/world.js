@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 
 // Deterministischer Zufall: alle Spieler bekommen dieselbe Welt.
 function rng(seed) {
@@ -68,6 +69,42 @@ function flushTrees(root, treeParts, treeMats) {
   });
 }
 
+// Fußabdruck (Turnschuh-Profil) als Textur mit transparentem Rand
+let footTex = null;
+function footMaterial() {
+  if (!footTex) {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(14, 10, 6, 0.9)';
+    g.beginPath(); g.ellipse(32, 64, 22, 56, 0, 0, Math.PI * 2); g.fill();
+    g.globalCompositeOperation = 'destination-out';   // Profilrillen
+    for (let i = 0; i < 7; i++) {
+      g.beginPath(); g.arc(22 + ((i * 17) % 20), 18 + i * 14, 2.6, 0, Math.PI * 2); g.fill();
+    }
+    footTex = new THREE.CanvasTexture(c);
+    footTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  return new THREE.MeshStandardMaterial({ map: footTex, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 });
+}
+
+// Pfütze: mit Spiegelung (Reflector), wenn die Modelle geladen sind, sonst glänzend dunkel
+function addPuddle(root, x, z, r, mirror) {
+  let water;
+  if (mirror) {
+    water = new Reflector(new THREE.CircleGeometry(r, 32), { clipBias: 0.003, textureWidth: 512, textureHeight: 512, color: 0x6d7f90 });
+  } else {
+    water = new THREE.Mesh(new THREE.CircleGeometry(r, 32), new THREE.MeshStandardMaterial({ color: 0x0b1116, roughness: 0.08, metalness: 0.2 }));
+  }
+  water.rotation.x = -Math.PI / 2;
+  water.position.set(x, 0.015, z);
+  root.add(water);
+  const rim = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.3, 32), new THREE.MeshStandardMaterial({ color: 0x0e0c09, roughness: 1 }));
+  rim.rotation.x = -Math.PI / 2;
+  rim.position.set(x, 0.01, z);
+  root.add(rim);
+}
+
 export function buildWorld(root, chapter, models = null) {
   const colliders = [];   // Hindernisse: { type:'rect', ... } oder { type:'circle', ... }
   const items = [];       // Gegenstände zum Aufheben
@@ -134,10 +171,12 @@ export function buildWorld(root, chapter, models = null) {
   const trunkMat = mat(0x2a1f16), leafMat = mat(0x0d1d12);
   const treeParts = models?.trees?.length ? models.trees.map(collectTreeParts) : null;
   const treeMats = treeParts ? treeParts.map(() => []) : null;
+  const scratches = [];   // Bäume mit Kratzspuren (Hirsch, Krallen oder Messer)
   for (let i = 0; i < 420; i++) {
     const x = (rand() - 0.5) * 170, z = (rand() - 0.5) * 170;
     if (safe.some((s) => Math.hypot(x - s.x, z - s.z) < s.r)) continue;
     const s = 0.8 + rand() * 0.9;
+    const scratched = rand() < 0.09;
     if (treeParts) {
       // Blender-Baum (zwei Varianten), zufällig gedreht und skaliert; wird unten gesammelt eingefügt
       const v = Math.floor(rand() * treeParts.length);
@@ -152,8 +191,26 @@ export function buildWorld(root, chapter, models = null) {
       root.add(trunk, crown);
     }
     colliders.push({ type: 'circle', x, z, r: 0.35 * s });
+    if (scratched) scratches.push({ x, z, s });
   }
   if (treeParts) flushTrees(root, treeParts, treeMats);
+
+  // Kratzspuren: drei dunkle Riefen am Stamm, nach außen zeigend
+  const scratchMat = new THREE.MeshStandardMaterial({ color: 0x080605, roughness: 1 });
+  for (const sc of scratches) {
+    const a = rand() * Math.PI * 2;
+    const off = 0.3 * sc.s;
+    const g = new THREE.Group();
+    for (let k = 0; k < 3; k++) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.45 + rand() * 0.3, 0.015), scratchMat);
+      bar.position.set((k - 1) * 0.07, 0, 0);
+      bar.rotation.z = (rand() - 0.5) * 0.35;
+      g.add(bar);
+    }
+    g.position.set(sc.x + Math.cos(a) * off, 1.2 + rand() * 0.7, sc.z + Math.sin(a) * off);
+    g.rotation.y = Math.atan2(Math.cos(a), Math.sin(a));
+    root.add(g);
+  }
 
   // ---------- Campingbus ----------
   vanBlock(0, 0.3, VAN_Z, 2.2, 2.5, 5.2, 0xb9b3a4);                 // Karosserie
@@ -234,6 +291,44 @@ export function buildWorld(root, chapter, models = null) {
     lukas.position.set(CAB_X - 1.6, 0, CAB_Z + 4.2);
     root.add(lukas);
     colliders.push({ type: 'circle', x: CAB_X - 1.6, z: CAB_Z + 4.2, r: 0.4 }); // Lukas blockiert den Weg
+  }
+
+  // Kapitel 6: Schaufel, Stein und das Reh-Grab, dazu Schuhspuren im Matsch
+  if (chapter === 6) {
+    item('shovel', -9.6, 0, -18.2, 0.1, 0.06, 0.9, 0x6b5a3a);  // Schaufel im Gebüsch
+    item('stone', -11.5, 0, -24.2, 0.3, 0.2, 0.26, 0x77736a);  // Stein am Steinbecken
+    const mound = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.3, 2.0), mat(0x3a2a1a, 1));
+    mound.position.set(-13, 0.15, -30);
+    mound.visible = false;
+    root.add(mound);
+    const grave = fixture('grave', -13, -30, { label: 'Reh begraben' });
+    grave.mound = mound;
+    // Schuhspuren, abwechselnd links und rechts
+    for (let i = 0; i < 10; i++) {
+      const t = i / 9;
+      const px = -2 + (-9 + 2) * t, pz = -4 + (-16 + 4) * t;
+      const dx = -7, dz = -12;
+      const len = Math.hypot(dx, dz);
+      const side = i % 2 ? 0.14 : -0.14;
+      const fx = px + (-dz / len) * side, fz = pz + (dx / len) * side;
+      const g = new THREE.Group();
+      const sole = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.46), footMaterial());
+      sole.rotation.x = -Math.PI / 2;
+      sole.position.y = 0.02;
+      g.add(sole);
+      g.position.set(fx, 0, fz);
+      g.rotation.y = Math.atan2(-dx / len, -dz / len);
+      root.add(g);
+    }
+  }
+
+  // Pfützen: Spiegelung nur mit geladenen Modellen (Qualität hoch/mittel)
+  const puddleSpots = [[9.5, -4.5, 1.1], [-3.8, -21, 1.3]];
+  for (const [px, pz, pr] of puddleSpots) {
+    if (colliders.some((c) => (c.type === 'circle'
+      ? Math.hypot(px - c.x, pz - c.z) < c.r + pr + 0.3
+      : px > c.minX - pr - 0.3 && px < c.maxX + pr + 0.3 && pz > c.minZ - pr - 0.3 && pz < c.maxZ + pr + 0.3))) continue;
+    addPuddle(root, px, pz, pr, !!models);
   }
 
   return {
