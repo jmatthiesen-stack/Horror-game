@@ -68,50 +68,62 @@ const DIALOGS = {
   },
 };
 
-// Ein Versuch, das Gefühl der Szene aufzubauen: Himmel, Licht und Wald wechseln langsam
-export function startDrive({ renderer, camera, canvas, onEnd, onRadio, onBottle }) {
+// Die Fahrt. Eigene Kamera, damit die Haupt-Kamera des Spiels sie nicht verstellt.
+export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
   const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 400);
+  const onResize = () => { cam.aspect = window.innerWidth / window.innerHeight; cam.updateProjectionMatrix(); };
+  window.addEventListener('resize', onResize);
+
   const group = new THREE.Group();
   scene.add(group);
-  scene.background = new THREE.Color(0x6b5a48);
-  scene.fog = new THREE.Fog(0x6b5a48, 10, 90);
+  const SKY_START = new THREE.Color(0x7a4a2e); // Sonnenuntergang, warm und noch hell
+  const SKY_NIGHT = new THREE.Color(0x0a0f18);
+  scene.background = SKY_START.clone();
+  scene.fog = new THREE.Fog(SKY_START.clone(), 30, 200);
 
-  const amb = new THREE.HemisphereLight(0xffd9a8, 0x1a1410, 0.9);
-  const sun = new THREE.DirectionalLight(0xffb070, 1.4);
-  sun.position.set(-40, 8, -30);
-  const head = new THREE.SpotLight(0xdfe8ff, 0, 70, 0.45, 0.4, 1.1);
-  head.position.set(0, 0.9, -3.2);
-  head.target.position.set(0, 0, -20);
-  group.add(amb, sun, head, head.target);
+  const amb = new THREE.HemisphereLight(0xffc89a, 0x1a1410, 0.8);
+  const sun = new THREE.DirectionalLight(0xffa060, 1.0);
+  sun.position.set(-60, 10, -40);
+  group.add(amb, sun);
 
-  // Innenraum: Armaturenbrett, Lenkrad, Lukas' Hand, Dachhimmel, Säulen
-  const trim = new THREE.MeshStandardMaterial({ color: 0x161310, roughness: 0.9 });
+  // Innenraum: Sitze, Armaturenbrett, Lenkrad, Lukas' Hand, Dachhimmel, Türen, Säulen
+  const trim = new THREE.MeshStandardMaterial({ color: 0x2a211a, roughness: 0.9 });
+  const seatMat = new THREE.MeshStandardMaterial({ color: 0x2a1e16, roughness: 1 });
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); group.add(m); return m; };
+  add(new THREE.BoxGeometry(2.2, 0.1, 3.4), trim, 0, 0.12, -0.6);           // Boden
   add(new THREE.BoxGeometry(2.4, 0.45, 0.8), trim, 0, 0.9, -1.25);          // Armaturenbrett
-  add(new THREE.BoxGeometry(2.4, 0.9, 0.12), trim, 0, 1.35, -0.6);          // Ablage
-  add(new THREE.BoxGeometry(2.6, 0.12, 3.4), trim, 0, 1.75, -0.5);          // Dachhimmel
+  add(new THREE.BoxGeometry(2.6, 0.12, 3.4), trim, 0, 1.75, -0.6);          // Dachhimmel
   add(new THREE.BoxGeometry(0.12, 1.6, 0.12), trim, -1.25, 1.0, -1.2);      // linke Säule
   add(new THREE.BoxGeometry(0.12, 1.6, 0.12), trim, 1.25, 1.0, -1.2);       // rechte Säule
+  add(new THREE.BoxGeometry(0.1, 0.9, 3.0), trim, -1.15, 0.7, -0.6);        // Tür links
+  add(new THREE.BoxGeometry(0.1, 0.9, 3.0), trim, 1.15, 0.7, -0.6);         // Tür rechts
+  // Sitze: Beifahrer (Kamera sitzt hier), Fahrer
+  add(new THREE.BoxGeometry(0.6, 0.18, 0.6), seatMat, 0.45, 0.5, 0.2);      // Sitzfläche
+  add(new THREE.BoxGeometry(0.6, 0.9, 0.16), seatMat, 0.45, 0.95, 0.55);    // Rückenlehne
+  add(new THREE.BoxGeometry(0.6, 0.18, 0.6), seatMat, -0.45, 0.5, 0.2);     // Fahrersitz
+  add(new THREE.BoxGeometry(0.6, 0.9, 0.16), seatMat, -0.45, 0.95, 0.55);
   const wheel = add(new THREE.TorusGeometry(0.2, 0.025, 8, 24), trim, -0.45, 1.05, -0.92);
   wheel.rotation.x = -1.1;
   add(new THREE.BoxGeometry(0.14, 0.1, 0.16), new THREE.MeshStandardMaterial({ color: 0x3a2a22 }), -0.45, 1.02, -0.85); // Lukas' Hand
-  add(new THREE.SphereGeometry(0.14, 12, 10), new THREE.MeshStandardMaterial({ color: 0x3a2a22 }), -0.45, 1.25, 0.25); // Lukas' Kopf
-  add(new THREE.BoxGeometry(0.5, 0.6, 0.45), trim, -0.45, 0.95, 0.25);     // Lukas' Schultern
+  add(new THREE.SphereGeometry(0.14, 12, 10), new THREE.MeshStandardMaterial({ color: 0x3a2a22 }), -0.45, 1.3, 0.25);  // Lukas' Kopf
+  add(new THREE.BoxGeometry(0.5, 0.6, 0.45), trim, -0.45, 1.0, 0.25);      // Lukas' Schultern
 
-  // Straße, Mittelstreifen und Bäume ziehen vorbei (sie werden recycelt)
+  // Straße (zwei Spuren), Mittelstreifen und Wald ziehen vorbei und werden wiederverwendet
   const asphalt = new THREE.MeshStandardMaterial({ color: 0x1a1d20, roughness: 1 });
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(6, 300), asphalt);
+  const ROAD_LEN = 660;
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(7, ROAD_LEN), asphalt);
   road.rotation.x = -Math.PI / 2;
-  road.position.set(0, 0, -100);
+  road.position.set(0, 0, -ROAD_LEN / 2 + 100);
   group.add(road);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x14180f, roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshStandardMaterial({ color: 0x14180f, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.01;
+  ground.position.y = -0.02;
   group.add(ground);
 
   const dashes = [];
   const dashMat = new THREE.MeshStandardMaterial({ color: 0x9c9060 });
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 30; i++) {
     const d = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.01, 2), dashMat);
     d.position.set(0, 0.02, -i * 22 + 10);
     group.add(d);
@@ -120,18 +132,54 @@ export function startDrive({ renderer, camera, canvas, onEnd, onRadio, onBottle 
   const trees = [];
   const barkMat = new THREE.MeshStandardMaterial({ color: 0x2a1f16 });
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x0d1d12 });
-  for (let i = 0; i < 60; i++) {
+  const TREE_N = 160, TREE_GAP = 4.0;
+  for (let i = 0; i < TREE_N; i++) {
     const t = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 5, 6), barkMat);
-    trunk.position.y = 2.5;
-    const crown = new THREE.Mesh(new THREE.ConeGeometry(1.8, 5, 7), leafMat);
-    crown.position.y = 6;
+    const h = 0.8 + Math.random() * 0.8;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * h, 0.28 * h, 5 * h, 6), barkMat);
+    trunk.position.y = 2.5 * h;
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(1.8 * h, 5 * h, 7), leafMat);
+    crown.position.y = 6 * h;
     t.add(trunk, crown);
     t.userData.side = i % 2 ? 1 : -1;
-    t.userData.off = 5 + Math.random() * 14;
-    t.position.z = -i * 4.6 + 10;
+    t.userData.off = 5 + Math.random() * 40;
+    t.userData.z = -i * TREE_GAP + 10;
+    t.position.z = t.userData.z;
     group.add(t);
     trees.push(t);
+  }
+
+  // Gegenverkehr: Autos auf der anderen Spur, mit Scheinwerfern
+  const carBody = new THREE.MeshStandardMaterial({ color: 0x4a2a2a, roughness: 0.6 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x0c1218, roughness: 0.2 });
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff3c8 });
+  const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2a20 });
+  const cars = [];
+  for (let i = 0; i < 4; i++) {
+    const c = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.8, 4), carBody);
+    body.position.y = 0.6;
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, 2), glass);
+    cabin.position.set(0, 1.3, -0.2);
+    c.add(body, cabin);
+    for (const x of [-0.6, 0.6]) {
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.05), lampMat);
+      lamp.position.set(x, 0.7, -2.02);
+      c.add(lamp);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.05), tailMat);
+      tail.position.set(x, 0.7, 2.02);
+      c.add(tail);
+    }
+    const spot = new THREE.SpotLight(0xfff0d0, 0, 90, 0.45, 0.5, 1.2);
+    spot.position.set(0, 0.7, -2.1);
+    spot.target.position.set(0, 0, -30);
+    c.add(spot, spot.target);
+    c.userData.spot = spot;
+    c.userData.z = -120 - i * 85 - Math.random() * 40;
+    c.position.set(-1.75, 0, c.userData.z);
+    c.rotation.y = Math.PI; // zeigt zu uns
+    group.add(c);
+    cars.push(c);
   }
 
   // Handy: Q zeigt die Uhr, es gibt keinen Empfang
@@ -232,6 +280,7 @@ export function startDrive({ renderer, camera, canvas, onEnd, onRadio, onBottle 
     cancelChoice();
     document.removeEventListener('mousemove', onMove);
     document.removeEventListener('keydown', onKey);
+    window.removeEventListener('resize', onResize);
     document.exitPointerLock?.();
     onRadio(false);
     phone.classList.add('hidden');
@@ -252,36 +301,42 @@ export function startDrive({ renderer, camera, canvas, onEnd, onRadio, onBottle 
     lastTime = now;
     elapsed += dt;
 
-    // Licht und Himmel: Dämmerung ab 17:31, Scheinwerfer ab 17:40
-    const dark = Math.max(0, Math.min(1, (elapsed - DARK_AT) / 25));
-    scene.background.copy(new THREE.Color(0x6b5a48).lerp(new THREE.Color(0x0a0d12), dark));
+    // Licht: Sonnenuntergang, ab 17:00 langsam dunkler, Scheinwerfer ab 17:40
+    const dark = Math.max(0, Math.min(1, (elapsed - clock(17, 0)) / (DARK_AT + 25 - clock(17, 0))));
+    scene.background.copy(SKY_START).lerp(SKY_NIGHT, dark);
     scene.fog.color.copy(scene.background);
-    sun.intensity = 1.4 * (1 - dark);
-    amb.intensity = 0.9 - 0.6 * dark;
+    sun.intensity = 1.0 * (1 - dark);
+    amb.intensity = 0.8 - 0.5 * dark;
     if (!fired.lights && elapsed >= LIGHTS_AT) {
       fired.lights = true;
-      head.intensity = 60;
       onRadio(false); // Lukas macht die Musik aus
       if (onBottle) onBottle(); // die Wasserflasche rollt
     }
+    const night = Math.min(1, Math.max(0, (elapsed - clock(17, 25)) / 20));
 
-    // Fahrt: Straße, Mittelstreifen und Bäume ziehen nach hinten, ganz leichtes Schwanken
-    const sway = Math.sin(elapsed * 0.06) * 0.8;
+    // Fahrt: Straße, Mittelstreifen, Wald und Gegenverkehr ziehen nach hinten, leichtes Schwanken
+    const sway = Math.sin(elapsed * 0.06) * 0.6;
     road.position.x = sway;
     for (const d of dashes) {
       d.position.z += SPEED * dt;
-      if (d.position.z > 12) d.position.z -= 14 * 22;
+      if (d.position.z > 12) d.position.z -= 30 * 22;
       d.position.x = sway;
     }
     for (const t of trees) {
       t.position.z += SPEED * dt;
-      if (t.position.z > 12) t.position.z -= 60 * 4.6;
+      if (t.position.z > 12) t.position.z -= TREE_N * TREE_GAP;
       t.position.x = t.userData.side * t.userData.off;
+    }
+    for (const c of cars) {
+      c.userData.z += (SPEED + 14) * dt; // sie kommen uns entgegen
+      if (c.userData.z > 40) c.userData.z = -(260 + Math.random() * 200);
+      c.position.z = c.userData.z;
+      c.userData.spot.intensity = 80 * night;
     }
 
     // Kamera: Beifahrersitz, Blick nach vorn oder zur Seite
-    camera.position.set(0.45, 1.15 + Math.sin(elapsed * 9) * 0.004, 0.1);
-    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    cam.position.set(0.45, 1.15 + Math.sin(elapsed * 9) * 0.004, 0.1);
+    cam.rotation.set(pitch, yaw, 0, 'YXZ');
 
     // Ende: Fade-to-Black, Titel, dann die Waldszene
     if (!fired.fade && elapsed >= FADE_AT) {
@@ -301,7 +356,7 @@ export function startDrive({ renderer, camera, canvas, onEnd, onRadio, onBottle 
       return;
     }
 
-    renderer.render(scene, camera);
+    renderer.render(scene, cam);
   };
 
   // Start: Radio an, Schwarz aus
