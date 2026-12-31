@@ -24,6 +24,11 @@ jobs:
       - name: Linux-Programm bauen
         run: npm run build:linux
 
+      - name: Installationsskript beilegen
+        run: |
+          cp scripts/install-linux.sh dist/BlackwoodForest-linux-x64/
+          chmod +x dist/BlackwoodForest-linux-x64/install-linux.sh
+
       - name: Ordner packen
         run: tar -czf BlackwoodForest-Linux.tar.gz -C dist BlackwoodForest-linux-x64
 
