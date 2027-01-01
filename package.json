@@ -1,7 +1,7 @@
 {
   "name": "nachtwald",
   "productName": "The Curse of Blackwood Forest",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
@@ -9,14 +9,63 @@
     "start": "node server.js",
     "desktop": "electron .",
     "build:linux": "electron-packager . BlackwoodForest --platform=linux --arch=x64 --out=dist --overwrite --prune=true --app-version=0.2.0 --icon=build/icon.png",
-    "build:win": "electron-packager . BlackwoodForest --platform=win32 --arch=x64 --out=dist --overwrite --prune=true --app-version=0.2.0 --icon=build/icon.ico --win32metadata.ProductName=\"The Curse of Blackwood Forest\""
+    "build:win": "electron-builder --win nsis --x64",
+    "release:win": "electron-builder --win nsis --x64 --publish always"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "three": "^0.170.0",
     "ws": "^8.18.0"
   },
   "devDependencies": {
     "electron": "^31.7.7",
+    "electron-builder": "^26.18.0",
     "electron-packager": "^17.1.2"
+  },
+  "build": {
+    "appId": "de.blackwood.forest",
+    "productName": "The Curse of Blackwood Forest",
+    "artifactName": "BlackwoodForest-Setup-${version}.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "public/**/*",
+      "server.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "The Curse of Blackwood Forest"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "jmatthiesen-stack",
+        "repo": "horror-game",
+        "releaseType": "release"
+      }
+    ]
   }
 }

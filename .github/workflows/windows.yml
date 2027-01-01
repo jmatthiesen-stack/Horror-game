@@ -2,6 +2,7 @@ name: Windows-Build
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
@@ -11,6 +12,9 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
@@ -21,21 +25,22 @@ jobs:
       - name: Abhängigkeiten installieren
         run: npm install
 
-      - name: Windows-Programm bauen
-        run: npm run build:win
+      # Neue Version (package.json) = neues GitHub-Release. Die installierte App
+      # holt sich das Update selbst. Gleiche Version wie ein vorhandenes Release: nur bauen.
+      - name: Installer bauen und veröffentlichen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release v$VERSION gibt es schon, es wird nur gebaut."
+            npx electron-builder --win nsis --x64
+          else
+            npx electron-builder --win nsis --x64 --publish always
+          fi
 
-      - name: Ordner zippen
-        shell: pwsh
-        run: Compress-Archive -Path dist\BlackwoodForest-win32-x64 -DestinationPath BlackwoodForest-Windows.zip
-
-      - name: Als Download im Actions-Lauf ablegen
+      - name: Installer als Download im Actions-Lauf ablegen
         uses: actions/upload-artifact@v4
         with:
           name: BlackwoodForest-Windows
-          path: BlackwoodForest-Windows.zip
-
-      - name: Bei Versions-Tag als Release veröffentlichen
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: BlackwoodForest-Windows.zip
+          path: release/*.exe

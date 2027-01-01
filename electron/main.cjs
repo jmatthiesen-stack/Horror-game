@@ -45,6 +45,20 @@ function createWindow() {
   loadGame();
 }
 
+// Selbst-Update: prüft GitHub-Releases, lädt neue Version im Hintergrund und
+// installiert sie beim nächsten Beenden. Nur im installierten Programm (nicht bei "electron .").
+function setupAutoUpdate() {
+  if (!app.isPackaged) return;
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('error', (e) => console.error('Update-Fehler:', e?.message ?? e));
+  autoUpdater.on('update-downloaded', (info) => console.log('Update geladen:', info.version));
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  check();
+  setInterval(check, 30 * 60 * 1000);
+}
+
 // Nur eine Instanz gleichzeitig (Port ist fest)
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -65,6 +79,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     await startServer();
     createWindow();
+    setupAutoUpdate();
   });
 
   app.on('window-all-closed', () => app.quit());
