@@ -324,13 +324,6 @@ export function buildWorld(root, chapter, models = null) {
   // Ab Kapitel 3: Ausgang ist die Hütte. Die Tür muss offen sein.
   if (chapter >= 3) fixture('cabin', CAB_X, CAB_Z + 1.2, { label: 'In die Hütte gehen' });
 
-  // Ab Kapitel 4: Lukas steht vor der Hütte (Modell aus Blender, in Ruhestellung)
-  if (chapter >= 4 && models?.lukas) {
-    const lukas = models.lukas.clone();
-    lukas.position.set(CAB_X - 1.6, 0, CAB_Z + 4.2);
-    root.add(lukas);
-    colliders.push({ type: 'circle', x: CAB_X - 1.6, z: CAB_Z + 4.2, r: 0.4 }); // Lukas blockiert den Weg
-  }
 
   // Kapitel 6: Schaufel, Stein und das Reh-Grab, dazu Schuhspuren im Matsch
   if (chapter === 6) {

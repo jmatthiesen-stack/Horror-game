@@ -21,6 +21,7 @@ import { Player } from './player.js';
 import { Stalker } from './enemy.js';
 import { Mic, micZone } from './mic.js';
 import { Net } from './net.js';
+import { makeFigure, makeCompanion, LOOK_LUKAS, LOOK_JONAS } from './figure.js';
 import { startDrive } from './drive.js';
 import { askChoice, cancelChoice } from './dialog.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -685,16 +686,33 @@ function onEnd() {
   }
 }
 
+// Wo Lukas in der Story steht (Kapitel 4 Küche, Kapitel 5 Kamin, Kapitel 7 am Steinbecken liegend)
+function placeCompanion(ch) {
+  const c = game.companion;
+  if (!c) return;
+  const cx = game.world.cabinPos.x, cz = game.world.cabinPos.z;
+  if (ch === 4) c.setStatic(cx - 1.8, cz + 1.2, 0);
+  else if (ch === 5) c.setStatic(cx + 1.8, cz + 1.2, 0);
+  else if (ch === 7) c.setStatic(-11.5, -24.2, 0, true);
+  else c.setFollow();
+}
+
 function getRemote(id) {
   let r = game.remotes.get(id);
   if (!r) {
     const group = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.26, 0.9, 4, 8),
-      new THREE.MeshStandardMaterial({ color: 0x6d7f93, roughness: 1 }),
-    );
-    body.position.y = 0.95;
-    group.add(body);
+    if (models.lukas) {
+      // Der andere Mensch: der Host ist Jonas, der andere Spieler ist Lukas
+      const hostIsOther = net?.lobby?.hostId === id;
+      group.add(makeFigure(models.lukas, hostIsOther ? LOOK_JONAS : LOOK_LUKAS));
+    } else {
+      const body = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.26, 0.9, 4, 8),
+        new THREE.MeshStandardMaterial({ color: 0x6d7f93, roughness: 1 }),
+      );
+      body.position.y = 0.95;
+      group.add(body);
+    }
     root.add(group);
     r = { group, target: new THREE.Vector3(), yaw: 0, data: null };
     game.remotes.set(id, r);
@@ -798,6 +816,12 @@ function startGame(chapter) {
 
   const useModels = loadedModels();
   game.world = buildWorld(root, chapter, useModels);
+  // Lukas als Begleiter (nur Einzelspiel; im Mehrspieler spielt ein Mensch Lukas)
+  game.companion = null;
+  if (!net && useModels?.lukas) {
+    game.companion = makeCompanion(root, makeFigure(useModels.lukas, LOOK_LUKAS));
+    placeCompanion(chapter);
+  }
   if (useModels) {
     const van = useModels.van.clone();
     // Innen sieht man die Innenseiten des Modells
@@ -1342,6 +1366,7 @@ function tick(dt) {
   const micLevel = mic.update();
 
   player.update(dt, input, game.world.colliders, micLevel);
+  game.companion?.update(dt, player.pos, game.world.colliders);
   player.updateLight(dt);
   player.applyCamera(camera);
   game.target = findTarget();
