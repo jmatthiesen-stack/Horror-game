@@ -690,9 +690,10 @@ function onEnd() {
 function placeCompanion(ch) {
   const c = game.companion;
   if (!c) return;
-  const cx = game.world.cabinPos.x, cz = game.world.cabinPos.z;
-  if (ch === 4) c.setStatic(cx - 1.8, cz + 1.2, 0);
-  else if (ch === 5) c.setStatic(cx + 1.8, cz + 1.2, 0);
+  // Kapitel 4: in der Küche, am Tisch, schaut zur Arbeitsplatte
+  if (ch === 4) c.setStatic(12.6, -20.7, Math.PI / 2);
+  // Kapitel 5: am Kamin, schaut zum Feuer
+  else if (ch === 5) c.setStatic(20.3, -20.5, -Math.PI / 2);
   else if (ch === 7) c.setStatic(-11.5, -24.2, 0, true);
   else c.setFollow();
 }
@@ -831,9 +832,7 @@ function startGame(chapter) {
     });
     van.position.set(game.world.vanPos.x, 0, game.world.vanPos.z);
     root.add(van);
-    const cabin = useModels.cabin.clone();
-    cabin.position.set(game.world.cabinPos.x, 0, game.world.cabinPos.z);
-    root.add(cabin);
+    // Die Hütte ist jetzt ein Grundriss aus Wänden in world.js (keine Blender-Hütte mehr)
   }
   game.enemy = new Stalker(root, game.world.enemySpawn.x, game.world.enemySpawn.z, game.world.enemyHome);
   player.reset(game.world.spawn);
@@ -1182,6 +1181,7 @@ function labelFor(t) {
       if (story.buried) return 'Grab (zugeschüttet)';
       return story.shovel ? 'Reh begraben' : 'Reh begraben (Schaufel nötig)';
     case 'laptop': return t.label;
+    case 'mirror': return t.label;
     case 'cabin': return game.world.door.open ? t.label : 'Hütte (Tür ist zu)';
     default: return '';
   }
@@ -1203,6 +1203,8 @@ function interact() {
       return say('Ersatzbatterie. [R] lädt die Taschenlampe nach.');
     case 'laptop':
       return openLaptop();
+    case 'mirror':
+      return say('Du siehst dich im Spiegel. Blass, die Augen müde. Für einen Moment ist dein Spiegelbild einen Atemzug zu spät.', 6);
     case 'journal':
       t.taken = true;
       t.mesh.visible = false;

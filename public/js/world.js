@@ -13,8 +13,8 @@ function rng(seed) {
 }
 
 const VAN_Z = -8;   // Campingbus
-const CAB_X = 16;   // Hütte
-const CAB_Z = -22;
+const CAB_X = 16;   // Mitte des Hauses (Grundriss 12 × 9,5 m)
+const CAB_Z = -22.25;
 
 // models: { van, cabin, trees: [A, B] } aus den Blender-GLB-Dateien, oder null (dann Boxen)
 // Waldboden: dunkle Erde mit Laub-Flecken, einmal als Textur erzeugt und wiederverwendet
@@ -134,13 +134,6 @@ export function buildWorld(root, chapter, models = null) {
     return r;
   };
 
-  // Hüttenwände: sichtbar nur ohne das Modell aus Blender
-  const cabBlock = (...a) => {
-    const r = block(...a);
-    if (models?.cabin) r.mesh.visible = false;
-    return r;
-  };
-
   // Gegenstand, den man aufheben kann
   function item(kind, x, y, z, w, h, d, color) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, 0.6));
@@ -180,7 +173,7 @@ export function buildWorld(root, chapter, models = null) {
   // ---------- Wald (fest pro Kapitel) ----------
   const safe = [
     { x: 0, z: VAN_Z, r: 9 },
-    { x: CAB_X, z: CAB_Z, r: 8 },
+    { x: CAB_X, z: CAB_Z, r: 10 },
     { x: 0, z: -2, r: 5 },
   ];
   const trunkMat = mat(0x2a1f16), leafMat = mat(0x0d1d12);
@@ -258,17 +251,44 @@ export function buildWorld(root, chapter, models = null) {
     door: vanDoor,
   });
 
-  // ---------- Hütte ----------
+  // ---------- Haus (Hütte) ----------
+  // Grundriss 12 × 9,5 m, Front im Süden mit der Eingangstür.
+  //   Nord-Reihe:  Schlafzimmer | Bad | Gästezimmer | Büro
+  //   Süd-Reihe:   Küche        | Wohnzimmer (Kamin, Sofa)
+  const HX0 = 10, HX1 = 22, HZ0 = -27, HZ1 = -17.5; // Außenkanten
+  const WT = 0.3, WH = 2.6;                          // Wandstärke, Wandhöhe
   const wallCol = 0x4a3524;
-  cabBlock(CAB_X, 0, CAB_Z - 2.6, 6, 2.6, 0.3, wallCol);              // Rückwand
-  cabBlock(CAB_X - 3, 0, CAB_Z, 0.3, 2.6, 5, wallCol);                // links
-  cabBlock(CAB_X + 3, 0, CAB_Z, 0.3, 2.6, 5, wallCol);                // rechts
-  cabBlock(14.25, 0, CAB_Z + 2.5, 2.5, 2.6, 0.3, wallCol);            // Front links
-  cabBlock(17.625, 0, CAB_Z + 2.5, 2.75, 2.6, 0.3, wallCol);          // Front rechts
-  cabBlock(CAB_X, 2.6, CAB_Z, 6.6, 0.2, 5.6, 0x2b1e14, false);        // Dach
+  // Wandstrecke mit Öffnungen (Durchgänge). horiz: läuft in x-Richtung, sonst in z.
+  function wallRun(horiz, fixed, a0, a1, gaps = []) {
+    let cur = a0;
+    const segs = [];
+    for (const [g0, g1] of [...gaps].sort((p, q) => p[0] - q[0])) {
+      if (g0 > cur) segs.push([cur, g0]);
+      cur = g1;
+    }
+    if (cur < a1) segs.push([cur, a1]);
+    for (const [s0, s1] of segs) {
+      const mid = (s0 + s1) / 2, len = s1 - s0;
+      if (horiz) block(mid, 0, fixed, len, WH, WT, wallCol);
+      else block(fixed, 0, mid, WT, WH, len, wallCol);
+    }
+  }
 
-  // Tür in der Lücke der Front
-  const doorBlock = block(15.875, 0, CAB_Z + 2.5, 0.75, 2.2, 0.12, 0x6b4a2e);
+  // Außenwände (Front mit Lücke für die Tür) und Trennwände
+  wallRun(true, HZ0, HX0, HX1);                                      // Nord
+  wallRun(false, HX0, HZ0, HZ1);                                     // West
+  wallRun(false, HX1, HZ0, HZ1);                                     // Ost
+  wallRun(true, HZ1, HX0, HX1, [[15.6, 16.4]]);                      // Süd mit Eingang
+  wallRun(true, -22, HX0, HX1, [[11.5, 12.5], [14.2, 15.2], [16.5, 17.5], [19.5, 20.5]]); // quer
+  wallRun(false, 15, -22, HZ1, [[-19.8, -18.8]]);                    // Küche | Wohnzimmer
+  wallRun(false, 13.5, HZ0, -22);                                    // Schlafzimmer | Bad
+  wallRun(false, 16, HZ0, -22);                                      // Bad | Gästezimmer
+  wallRun(false, 19, HZ0, -22);                                      // Gästezimmer | Büro
+  block(CAB_X, 0.005, CAB_Z, HX1 - HX0 - 0.3, 0.02, HZ1 - HZ0 - 0.3, 0x3a2a1c, false); // Holzboden
+  block(CAB_X, WH, CAB_Z, HX1 - HX0 + 0.3, 0.2, HZ1 - HZ0 + 0.3, 0x2b1e14, false);     // Dach
+
+  // Eingangstür in der Lücke der Front
+  const doorBlock = block(CAB_X, 0, HZ1, 0.8, 2.2, 0.12, 0x6b4a2e);
   const door = {
     mesh: doorBlock.mesh,
     collider: doorBlock.collider,
@@ -282,20 +302,62 @@ export function buildWorld(root, chapter, models = null) {
       if (!o && i < 0) colliders.push(door.collider);
     },
   };
-  fixture('door', 15.875, CAB_Z + 2.5);
+  fixture('door', CAB_X, HZ1);
 
-  // Möbel
-  // Schrank mit Innenraum: Rückwand, Seiten, Dach, Tür vorne
-  block(17.5, 0, CAB_Z - 2.35, 1.6, 2.1, 0.1, 0x5a3f2a);            // Rückwand
-  block(16.75, 0, CAB_Z - 2.0, 0.1, 2.1, 0.7, 0x5a3f2a);            // linke Seite
-  block(18.25, 0, CAB_Z - 2.0, 0.1, 2.1, 0.7, 0x5a3f2a);            // rechte Seite
-  block(17.5, 2.0, CAB_Z - 2.0, 1.6, 0.1, 0.7, 0x5a3f2a, false);    // Dach
-  const cupDoorBlock = block(17.5, 0, CAB_Z - 1.6, 1.6, 2.1, 0.1, 0x6b4a2e);
+  // ---------- Wohnzimmer (Süd-Ost) ----------
+  block(21.3, 0, -19.75, 0.7, 1.1, 1.8, 0x3a3a3a);                  // Kamin
+  block(20.9, 0.2, -19.75, 0.05, 0.6, 0.9, 0x120806, false);        // Feuerstelle
+  block(17.0, 0, -20.6, 0.9, 0.45, 2.0, 0x3d2c3a);                  // Sofa
+  block(16.6, 0.45, -20.6, 0.25, 0.5, 2.0, 0x3d2c3a);               // Sofalehne
+  block(18.6, 0, -20.6, 0.8, 0.4, 1.1, 0x2e2218);                   // Couchtisch
+  block(19.9, 0, -18.6, 0.8, 0.5, 0.8, 0x2f2a33);                   // Sessel
+
+  // ---------- Küche (Süd-West) ----------
+  block(10.5, 0, -19.9, 0.7, 0.9, 2.6, 0x3b2e22);                   // Arbeitsplatte
+  block(10.3, 1.6, -20.6, 0.3, 0.7, 2.6, 0x3b2e22, false);          // Oberschrank
+  block(10.6, 0, -17.95, 0.9, 1.9, 0.7, 0xb8c0c4);                  // Kühlschrank
+  block(12.6, 0, -19.2, 1.2, 0.75, 0.8, 0x4a3524);                  // Esstisch
+  block(11.5, 0, -19.2, 0.45, 0.45, 0.45, 0x3b2e22);                // Stuhl
+  block(13.7, 0, -19.2, 0.45, 0.45, 0.45, 0x3b2e22);                // Stuhl
+
+  // ---------- Büro (Nord-Ost) ----------
+  block(21.35, 0, -24.5, 0.7, 0.75, 1.6, 0x3b2e22);                 // Schreibtisch
+  block(20.3, 0, -24.5, 0.5, 0.45, 0.5, 0x222222);                  // Bürostuhl
+  block(20.5, 0, -26.6, 2.0, 2.0, 0.5, 0x3a2a1c);                   // Bücherregal
+
+  // ---------- Gästezimmer (Nord, Mitte-Ost) ----------
+  block(17.6, 0, -24.6, 1.0, 0.5, 2.0, 0x33281e);                   // Bett
+  block(16.6, 0, -24.6, 0.4, 0.5, 0.4, 0x3b2e22);                   // Nachttisch
+  block(17.5, 0, -26.45, 1.4, 2.1, 0.8, 0x4a3524);                  // Kleiderschrank
+
+  // ---------- Bad (Nord, Mitte-West) ----------
+  block(15.2, 0, -26.3, 0.9, 0.1, 0.9, 0xd8e4e8, false);            // Duschwanne
+  block(14.7, 0, -26.3, 0.1, 2.1, 0.9, 0xd8e4e8);                   // Duschwand links
+  block(15.2, 0, -25.8, 0.9, 2.1, 0.06, 0x9fb6c0);                  // Glaswand
+  block(15.35, 1.95, -26.55, 0.08, 0.08, 0.25, 0xaaaaaa, false);    // Brausekopf
+  block(14.0, 0, -23.4, 0.45, 0.45, 0.6, 0xeeeeee);                 // Toilette
+  block(15.5, 0, -23.6, 0.5, 0.85, 0.4, 0xeeeeee);                  // Waschbecken
+  // Spiegel an der Wand zum Gästezimmer, blickt nach Westen in den Raum
+  const mirrorMesh = models
+    ? new Reflector(new THREE.PlaneGeometry(0.9, 1.0), { clipBias: 0.003, textureWidth: 512, textureHeight: 512, color: 0x8a9aa6 })
+    : new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.0), new THREE.MeshStandardMaterial({ color: 0x0b1014, roughness: 0.05, metalness: 0.9 }));
+  mirrorMesh.position.set(15.83, 1.35, -23.6);
+  mirrorMesh.rotation.y = -Math.PI / 2;
+  root.add(mirrorMesh);
+  fixture('mirror', 15.0, -23.6, { label: 'Spiegel ansehen' });
+
+  // ---------- Schlafzimmer (Nord-West) ----------
+  // Schrank mit Innenraum in der Nordwest-Ecke: Rückwand ist die Hauswand
+  block(10.3, 0, -26.4, 0.1, 2.1, 0.9, 0x5a3f2a);                   // linke Seite
+  block(11.7, 0, -26.4, 0.1, 2.1, 0.9, 0x5a3f2a);                   // rechte Seite
+  block(11.0, 2.0, -26.4, 1.4, 0.1, 0.9, 0x5a3f2a, false);          // Dach
+  const cupDoorBlock = block(11.0, 0, -25.9, 1.4, 2.1, 0.1, 0x6b4a2e);
   const cupDoor = makeDoor(cupDoorBlock.mesh, cupDoorBlock.collider);
-  block(14.4, 0, CAB_Z - 0.6, 2.0, 0.5, 1.0, 0x33281e);            // Liege
-  fixture('hide', 17.5, CAB_Z - 0.7, {
+  block(12.6, 0, -24.6, 1.4, 0.5, 2.0, 0x33281e);                   // Bett
+  block(10.55, 0, -23.5, 0.6, 1.0, 1.0, 0x4a3524);                  // Kommode
+  fixture('hide', 11.0, -25.2, {
     label: 'im Schrank',
-    inside: { x: 17.5, z: CAB_Z - 2.0, yaw: Math.PI },
+    inside: { x: 11.0, z: -26.3, yaw: Math.PI },
     door: cupDoor,
   });
 
@@ -311,18 +373,18 @@ export function buildWorld(root, chapter, models = null) {
   // Kapitel 6: Jagdbuch im Wald, aufnehmbar
   if (chapter === 6) item('journal', -8.6, 0, -14, 0.22, 0.03, 0.3, 0x5a2a1a);
 
-  // Kapitel 2: Laptop von Jonas auf der Liege in der Hütte
+  // Kapitel 2: Laptop von Jonas auf dem Schreibtisch im Büro
   if (chapter === 2) {
-    fixture('laptop', 14.4, CAB_Z - 0.6, { label: 'Laptop öffnen' });
+    fixture('laptop', 21.35, -24.5, { label: 'Laptop öffnen' });
     if (models?.notebook) {
       const lap = models.notebook.clone();
-      lap.position.set(14.4, 0.5, CAB_Z - 0.6);
+      lap.position.set(21.35, 0.75, -24.5);
       root.add(lap);
     }
   }
 
   // Ab Kapitel 3: Ausgang ist die Hütte. Die Tür muss offen sein.
-  if (chapter >= 3) fixture('cabin', CAB_X, CAB_Z + 1.2, { label: 'In die Hütte gehen' });
+  if (chapter >= 3) fixture('cabin', CAB_X, HZ1 + 1.2, { label: 'In die Hütte gehen' });
 
 
   // Kapitel 6: Schaufel, Stein und das Reh-Grab, dazu Schuhspuren im Matsch
