@@ -243,6 +243,9 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
   deer.position.set(0.7, 0, -60);
   deer.visible = false;
   lane.add(deer);
+  const hazardLight = new THREE.PointLight(0xff8a2a, 0, 12, 1.5);
+  hazardLight.position.set(1.2, 0.8, -1.2);
+  interior.add(hazardLight);
 
   // Handy: Q zeigt die Uhr, es gibt keinen Empfang
   const phone = document.getElementById('drivePhone');
@@ -272,7 +275,9 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
   let elapsed = 0, phoneOpen = false, done = false, lastTime = performance.now();
   let fired = { lights: false, fade: false, title: false, deer: false, hit: false };
   let hitAt = null;
-  let fadeAt = Infinity;
+  // Szene 2: Jonas steigt aus und geht im Graben zum Reh
+  let walking = false, walkPos = { x: 1.2, z: 0.3 }, walkTarget = null, hazard = false;
+  const keys = new Set();
   let raf = 0;
 
   const clockText = () => {
@@ -289,8 +294,10 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
       phoneNote.textContent = 'Kein Netz';
     }
   };
-  const onKey = (e) => { if (e.code === 'KeyQ' && !e.repeat) togglePhone(); };
+  const onKey = (e) => { keys.add(e.code); if (e.code === 'KeyQ' && !e.repeat) togglePhone(); };
+  const onKeyUp = (e) => keys.delete(e.code);
   document.addEventListener('keydown', onKey);
+  document.addEventListener('keyup', onKeyUp);
 
   // ---------- Ablauf der Szene (läuft in Echtzeit mit der Uhr) ----------
   const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
@@ -341,11 +348,13 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
   script();
 
   const end = () => {
+    if (done) return;
     done = true;
     cancelAnimationFrame(raf);
     cancelChoice();
     document.removeEventListener('mousemove', onMove);
     document.removeEventListener('keydown', onKey);
+    document.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('resize', onResize);
     document.exitPointerLock?.();
     onRadio(false);
@@ -358,6 +367,90 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
     intro.querySelector('.hint').classList.remove('hidden');
     onEnd();
   };
+
+  // ---------- Szene 2: der Rehunfall (Schwarzhalder Straße) ----------
+  const waitUntil = (cond) => new Promise((r) => {
+    const id = setInterval(() => { if (done || cond()) { clearInterval(id); r(); } }, 100);
+  });
+  const nearDeer = () => Math.hypot(walkPos.x - deer.position.x, walkPos.z - deer.position.z) < 2.3;
+  // E halten: fünf Sekunden = Jonas bleibt beim Tier (B). Loslassen vorher = zurück zum Auto (A).
+  const waitHold = () => new Promise((resolve) => {
+    let since = 0;   // Zeitpunkt des Drückens (echte Sekunden, nicht Schleifen-Ticks)
+    const id = setInterval(() => {
+      if (done) { clearInterval(id); resolve('A'); return; }
+      const down = keys.has('KeyE');
+      if (!since) {
+        if (down && nearDeer()) since = performance.now();
+        else { if (nearDeer()) sub.textContent = '(Das Reh liegt vor dir. E halten, um es festzuhalten.)'; return; }
+      }
+      if (!down) { clearInterval(id); sub.textContent = ''; resolve('A'); return; }
+      const held = (performance.now() - since) / 1000;
+      sub.textContent = `(Halte E: das Reh festhalten, noch ${Math.max(0, Math.ceil(5 - held))} s)`;
+      if (held >= 5) { clearInterval(id); sub.textContent = ''; resolve('B'); }
+    }, 50);
+  });
+  const finale = async (name) => {
+    fade.classList.add('on');
+    await wait(2.5);
+    cineK.textContent = 'Kapitel 1';
+    cineT.textContent = name;
+    title.classList.remove('hidden');
+    title.classList.add('show');
+    await wait(3);
+    end();
+  };
+  async function crashScene() {
+    cancelChoice();   // die Abend-Frage ist jetzt egal
+    hazard = true;
+    await wait(2.5);
+    await narr('Der Kombi steht auf dem Seitenstreifen. Der Motor läuft noch. Die Warnblinker färben den Hang rot und gelb.');
+    await talk('Lukas', 'Scheiße. Scheiße. Hast du es gesehen?');
+    await talk('Jonas', 'Ja. Ist es tot?');
+    await talk('Lukas', 'Ich weiß nicht. Bleib im Auto.');
+    await talk('Jonas', 'Ich schau mal nach.');
+    await talk('Lukas', 'Nein! Wir fahren weiter. Wir fahren einfach weiter, Jonas!');
+    // Jonas öffnet die Tür, der Spieler übernimmt die Kamera
+    walking = true;
+    walkPos = { x: 1.2, z: 0.3 };
+    await narr('Jonas öffnet die Tür. Kalt, Laub, Dämmerung. WASD: gehen, Maus: umsehen.');
+    await waitUntil(nearDeer);
+    await talk('Lukas', 'Jonas, komm sofort zurück! Steig ein!');
+    await talk('Jonas', 'Es lebt noch.');
+    await talk('Lukas', 'Das ist nicht unsere Sache! Das ist nicht unsere Sache, verstehst du? Steig ein!');
+    const choice = await waitHold();
+    if (choice === 'A') {
+      walkTarget = { x: 1.2, z: 0.3 };
+      await waitUntil(() => Math.hypot(walkPos.x - 1.2, walkPos.z - 0.3) < 0.4);
+      walkTarget = null;
+      walking = false;
+      hazard = false;
+      await narr('Jonas steigt ein. Lukas startet den Motor und fährt los, ohne ein Wort.');
+      await finale('Schwarzhalder Straße');
+      return;
+    }
+    // B: das Tier stirbt, Jonas steht mit dem Rücken zum Auto
+    hazard = false;
+    await narr('Das Reh hört auf zu atmen. Jonas steht mit dem Rücken zum Auto.');
+    await wait(2);
+    // Erinnerungslücke: Schwarzbild, nur Atem und ein Knacken
+    fade.classList.add('on');
+    await wait(2.5);
+    walking = false;
+    sub.textContent = '(Hände, nass, Steine. Ein Geräusch wie Knacken.)';
+    await wait(3);
+    sub.textContent = '(Lukas, weit weg: „Jonas! JONAS!“)';
+    await wait(3);
+    sub.textContent = '';
+    fade.classList.remove('on');
+    await wait(1.5);
+    await talk('Lukas', 'Was hast du da gemacht?');
+    await talk('Jonas', 'Ich weiß nicht. Ich weiß es nicht.');
+    await talk('Lukas', 'Du hast es fertiggemacht. Du hast es mit dem Stein…');
+    await talk('Jonas', 'Wovon redest du?');
+    await talk('Lukas', 'Vergiss es. Vergiss es einfach. Wir fahren zum Haus.');
+    await narr('Haus Kiefernhain – 9 km');
+    await finale('Schwarzhalder Straße');
+  }
 
   const frame = () => {
     if (done) return;
@@ -426,42 +519,51 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
       narr('Ein Reh steht mitten auf der Straße, im Licht der Scheinwerfer.');
     }
     if (deer.visible) {
-      deer.position.z += speed * dt;
       if (!fired.hit && deer.position.z >= -1.8) {
         fired.hit = true;
         hitAt = elapsed;
-        fadeAt = elapsed + 4;
-        narr('Ein dumpfer Schlag. Das Auto schlingert. Lukas sieht nicht zurück, er starrt nach vorn.');
+        crashScene().catch(() => end());
       }
       if (hitAt !== null) {
-        deer.rotation.z = -1.4 * Math.min(1, (elapsed - hitAt) / 0.4); // fällt zur Seite
-        speed = Math.max(0, speed - 9 * dt);                          // Bremsen, bis das Auto steht
+        const k = Math.min(1, (elapsed - hitAt) / 0.8);
+        deer.position.x = 0.7 + (4.2 - 0.7) * k;                    // fliegt in den Graben
+        deer.position.z = -1.8 + 1.0 * k;
+        deer.rotation.z = -1.4 * k;                                 // fällt zur Seite
+        speed = Math.max(0, speed - 9 * dt);                        // Bremsen, bis das Auto steht
       }
-      if (deer.position.z > 8) deer.visible = false;
+      if (hitAt === null) deer.position.z += speed * dt;             // vor dem Aufprall rollt es mit der Fahrt
     }
 
-    // Kamera: Beifahrersitz, Blick nach vorn oder zur Seite; nach dem Aufprall wackelt sie kurz
+    hazardLight.intensity = hazard ? (Math.sin(elapsed * 9) > 0 ? 4 : 0) : 0;
+
+    // Szene 2: Jonas geht im Graben (WASD) oder läuft zurück zum Auto
+    if (walking) {
+      const sp = 2.2 * dt;
+      let dx = 0, dz = 0;
+      if (walkTarget) {
+        const tx = walkTarget.x - walkPos.x, tz = walkTarget.z - walkPos.z;
+        const len = Math.hypot(tx, tz) || 1, step = Math.min(sp, len);
+        dx = (tx / len) * step;
+        dz = (tz / len) * step;
+      } else {
+        if (keys.has('KeyW')) { dx -= Math.sin(yaw) * sp; dz -= Math.cos(yaw) * sp; }
+        if (keys.has('KeyS')) { dx += Math.sin(yaw) * sp; dz += Math.cos(yaw) * sp; }
+        if (keys.has('KeyA')) { dx -= Math.cos(yaw) * sp; dz += Math.sin(yaw) * sp; }
+        if (keys.has('KeyD')) { dx += Math.cos(yaw) * sp; dz -= Math.sin(yaw) * sp; }
+      }
+      walkPos.x = Math.max(-1, Math.min(6, walkPos.x + dx));
+      walkPos.z = Math.max(-5, Math.min(5, walkPos.z + dz));
+    }
+
+    // Kamera: Beifahrersitz, oder Jonas draußen (Augenhöhe stehend); nach dem Aufprall wackelt sie kurz
     const shake = hitAt !== null && elapsed - hitAt < 0.6 ? (0.6 - (elapsed - hitAt)) * 0.03 : 0;
-    cam.position.set(0.45 + (Math.random() - 0.5) * shake, 1.15 + Math.sin(elapsed * 9) * 0.004, 0.1);
+    if (walking) {
+      cam.position.set(walkPos.x, 1.5 + Math.sin(elapsed * 7) * 0.02, walkPos.z);
+    } else {
+      cam.position.set(0.45 + (Math.random() - 0.5) * shake, 1.15 + Math.sin(elapsed * 9) * 0.004, 0.1);
+    }
     cam.rotation.set(pitch, yaw, roll, 'YXZ');
 
-    // Ende: Fade-to-Black, Titel, dann die Waldszene (nach dem Aufprall)
-    if (!fired.fade && elapsed >= fadeAt) {
-      fired.fade = true;
-      fade.classList.add('on');
-    }
-    if (!fired.title && elapsed >= fadeAt + 2.5) {
-      fired.title = true;
-      cineK.textContent = 'Kapitel 1';
-      cineT.textContent = 'Schwarzhalder Straße';
-      title.classList.remove('hidden');
-      title.classList.add('show');
-      sub.textContent = '';
-    }
-    if (elapsed >= fadeAt + 8) {
-      end();
-      return;
-    }
 
     renderer.render(scene, cam);
   };
