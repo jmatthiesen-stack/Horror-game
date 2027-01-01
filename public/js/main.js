@@ -14,7 +14,7 @@ import { Rain } from './rain.js';
 let rain = null;
 import { SCRIPTS } from './script.js';
 
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.3.1';
 // Neueste Veröffentlichung auf GitHub. Bei einem privaten Repo liefert das nichts (kein Fehler für den Spieler).
 const UPDATE_API = 'https://api.github.com/repos/jmatthiesen-stack/horror-game/releases/latest';
 import { Player } from './player.js';

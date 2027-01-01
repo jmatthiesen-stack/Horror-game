@@ -7,10 +7,13 @@ import { askChoice, cancelChoice } from './dialog.js';
 
 const SPM = 2.5;
 const clock = (h, m) => ((h - 16) * 60 + (m - 12)) * SPM;
-const FADE_AT = clock(17, 48);   // Übergang: Fade-to-Black, Titel „Schwarzhalder Straße“
 const DARK_AT = clock(17, 31);   // Dämmerung
 const LIGHTS_AT = clock(17, 40); // Scheinwerfer an, Musik aus
-const SPEED = 17;                // Meter pro Sekunde
+const TURN_AT = clock(17, 24);   // Lukas biegt links in den Wald ab (Landstraße)
+const TURN_TIME = 4;             // Sekunden für die Kurve
+const DEER_AT = clock(17, 43);   // Das Reh steht auf der Straße
+const SPEED = 17;                // Meter pro Sekunde auf der Hauptstraße
+const LANE_SPEED = 12;           // auf der engen Landstraße langsamer
 
 // Gespräche: Jonas wählt aus den Antworten, Lukas (oder Jonas) reagiert darauf
 const DIALOGS = {
@@ -75,8 +78,12 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
   const onResize = () => { cam.aspect = window.innerWidth / window.innerHeight; cam.updateProjectionMatrix(); };
   window.addEventListener('resize', onResize);
 
+  // group: Straße, Wald, Gegenverkehr (dreht sich in der Kurve)
+  // interior: Sitze, Armaturen, Lukas (bleibt im Auto)
   const group = new THREE.Group();
   scene.add(group);
+  const interior = new THREE.Group();
+  scene.add(interior);
   const SKY_START = new THREE.Color(0x7a4a2e); // Sonnenuntergang, warm und noch hell
   const SKY_NIGHT = new THREE.Color(0x0a0f18);
   scene.background = SKY_START.clone();
@@ -85,12 +92,12 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
   const amb = new THREE.HemisphereLight(0xffc89a, 0x1a1410, 0.8);
   const sun = new THREE.DirectionalLight(0xffa060, 1.0);
   sun.position.set(-60, 10, -40);
-  group.add(amb, sun);
+  scene.add(amb, sun);
 
   // Innenraum: Sitze, Armaturenbrett, Lenkrad, Lukas' Hand, Dachhimmel, Türen, Säulen
   const trim = new THREE.MeshStandardMaterial({ color: 0x2a211a, roughness: 0.9 });
   const seatMat = new THREE.MeshStandardMaterial({ color: 0x2a1e16, roughness: 1 });
-  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); group.add(m); return m; };
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); interior.add(m); return m; };
   add(new THREE.BoxGeometry(2.2, 0.1, 3.4), trim, 0, 0.12, -0.6);           // Boden
   add(new THREE.BoxGeometry(2.4, 0.45, 0.8), trim, 0, 0.9, -1.25);          // Armaturenbrett
   add(new THREE.BoxGeometry(2.6, 0.12, 3.4), trim, 0, 1.75, -0.6);          // Dachhimmel
@@ -108,6 +115,12 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
   add(new THREE.BoxGeometry(0.14, 0.1, 0.16), new THREE.MeshStandardMaterial({ color: 0x3a2a22 }), -0.45, 1.02, -0.85); // Lukas' Hand
   add(new THREE.SphereGeometry(0.14, 12, 10), new THREE.MeshStandardMaterial({ color: 0x3a2a22 }), -0.45, 1.3, 0.25);  // Lukas' Kopf
   add(new THREE.BoxGeometry(0.5, 0.6, 0.45), trim, -0.45, 1.0, 0.25);      // Lukas' Schultern
+
+  // Eigene Scheinwerfer: am Abend an, leuchten das Reh an
+  const headlight = new THREE.SpotLight(0xfff0d0, 0, 70, 0.42, 0.5, 1.0);
+  headlight.position.set(0, 0.8, -2.0);
+  headlight.target.position.set(0, 0, -30);
+  interior.add(headlight, headlight.target);
 
   // Straße (zwei Spuren), Mittelstreifen und Wald ziehen vorbei und werden wiederverwendet
   const asphalt = new THREE.MeshStandardMaterial({ color: 0x1a1d20, roughness: 1 });
@@ -182,6 +195,55 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
     cars.push(c);
   }
 
+  // Landstraße: schmal, ohne Mittellinie und ohne Gegenverkehr, Bäume dicht am Rand.
+  // Sie liegt nach der Kurve geradeaus vor dem Auto. Das Reh kommt hier vor.
+  let speed = SPEED;
+  let laneOn = false;
+  const lane = new THREE.Group();
+  lane.visible = false;
+  scene.add(lane);
+  const laneRoad = new THREE.Mesh(new THREE.PlaneGeometry(5.5, ROAD_LEN), asphalt);
+  laneRoad.rotation.x = -Math.PI / 2;
+  laneRoad.position.set(0, 0.01, -ROAD_LEN / 2 + 100);
+  lane.add(laneRoad);
+  const laneGround = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshStandardMaterial({ color: 0x14180f, roughness: 1 }));
+  laneGround.rotation.x = -Math.PI / 2;
+  laneGround.position.y = -0.02;
+  lane.add(laneGround);
+  const laneTrees = [];
+  const LANE_N = 140, LANE_GAP = 3.6;
+  for (let i = 0; i < LANE_N; i++) {
+    const t = new THREE.Group();
+    const h = 0.9 + Math.random() * 0.9;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * h, 0.28 * h, 5 * h, 6), barkMat);
+    trunk.position.y = 2.5 * h;
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(1.8 * h, 5 * h, 7), leafMat);
+    crown.position.y = 6 * h;
+    t.add(trunk, crown);
+    t.userData.side = i % 2 ? 1 : -1;
+    t.userData.off = 3.4 + Math.random() * 11;
+    t.position.z = -i * LANE_GAP + 10;
+    lane.add(t);
+    laneTrees.push(t);
+  }
+
+  // Reh: aus Grundformen gebaut. Es steht mitten auf der Straße und hat den Kopf zum Auto gedreht.
+  const deerFur = new THREE.MeshStandardMaterial({ color: 0x8a6240, roughness: 0.9, emissive: 0x2a1c10 });
+  const deerDark = new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 1 });
+  const deerEye = new THREE.MeshBasicMaterial({ color: 0xffe9a0 });
+  const deer = new THREE.Group();
+  const deerPart = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); deer.add(m); return m; };
+  deerPart(new THREE.BoxGeometry(0.55, 0.55, 1.1), deerFur, 0, 1.0, 0);                       // Körper
+  deerPart(new THREE.BoxGeometry(0.22, 0.55, 0.22), deerFur, 0, 1.35, 0.55).rotation.x = -0.5; // Hals
+  deerPart(new THREE.BoxGeometry(0.24, 0.24, 0.42), deerFur, 0, 1.6, 0.85);                   // Kopf
+  deerPart(new THREE.BoxGeometry(0.08, 0.14, 0.08), deerFur, -0.12, 1.78, 0.8);               // Ohren
+  deerPart(new THREE.BoxGeometry(0.08, 0.14, 0.08), deerFur, 0.12, 1.78, 0.8);
+  for (const [x, z] of [[-0.18, 0.38], [0.18, 0.38], [-0.18, -0.38], [0.18, -0.38]]) deerPart(new THREE.BoxGeometry(0.1, 0.95, 0.1), deerDark, x, 0.47, z);
+  for (const x of [-0.08, 0.08]) deerPart(new THREE.SphereGeometry(0.03, 6, 5), deerEye, x, 1.63, 1.07); // Augen leuchten im Licht
+  deer.position.set(0.7, 0, -60);
+  deer.visible = false;
+  lane.add(deer);
+
   // Handy: Q zeigt die Uhr, es gibt keinen Empfang
   const phone = document.getElementById('drivePhone');
   const phoneClock = document.getElementById('drivePhoneClock');
@@ -208,7 +270,9 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
   document.addEventListener('mousemove', onMove);
 
   let elapsed = 0, phoneOpen = false, done = false, lastTime = performance.now();
-  let fired = { lights: false, fade: false, title: false };
+  let fired = { lights: false, fade: false, title: false, deer: false, hit: false };
+  let hitAt = null;
+  let fadeAt = Infinity;
   let raf = 0;
 
   const clockText = () => {
@@ -268,6 +332,8 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
     await choose(DIALOGS.route);
     await until(clock(17, 22));
     await narr('Das Navi zeigt „Keine Route“. Lukas flucht leise. Jonas: „1 Balken, dann keiner mehr.“');
+    await until(TURN_AT);
+    await narr('Lukas biegt ohne Schild links ab. Eine schmale Landstraße, kein Gegenverkehr mehr.');
     await until(clock(17, 40));
     await choose(DIALOGS.quiet);
     await choose(DIALOGS.scared);
@@ -287,7 +353,7 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
     title.classList.remove('show');
     sub.textContent = '';
     setTimeout(() => fade.classList.remove('on'), 1500); // Schwarz löst sich über der Waldszene auf
-    scene.remove(group);
+    scene.remove(group, interior, lane);
     intro.classList.remove('drive');
     intro.querySelector('.hint').classList.remove('hidden');
     onEnd();
@@ -313,17 +379,31 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
       if (onBottle) onBottle(); // die Wasserflasche rollt
     }
     const night = Math.min(1, Math.max(0, (elapsed - clock(17, 25)) / 20));
+    headlight.intensity = 170 * Math.min(1, Math.max(0, (elapsed - LIGHTS_AT) / 3));
+
+    // Kurve: die Außenwelt dreht sich um das Auto, bis die Landstraße geradeaus liegt
+    const turnP = Math.min(1, Math.max(0, (elapsed - TURN_AT) / TURN_TIME));
+    const ease = turnP * turnP * (3 - 2 * turnP);
+    group.rotation.y = -Math.PI / 2 * ease;
+    if (!laneOn && turnP >= 1) {
+      laneOn = true;
+      group.visible = false;   // Hauptstraße und Gegenverkehr sind weg
+      lane.visible = true;
+      speed = LANE_SPEED;
+    }
+    const roll = -0.04 * Math.sin(Math.PI * turnP); // Auto neigt sich in die Kurve
 
     // Fahrt: Straße, Mittelstreifen, Wald und Gegenverkehr ziehen nach hinten, leichtes Schwanken
     const sway = Math.sin(elapsed * 0.06) * 0.6;
     road.position.x = sway;
+    laneRoad.position.x = sway;
     for (const d of dashes) {
-      d.position.z += SPEED * dt;
+      d.position.z += speed * dt;
       if (d.position.z > 12) d.position.z -= 30 * 22;
       d.position.x = sway;
     }
     for (const t of trees) {
-      t.position.z += SPEED * dt;
+      t.position.z += speed * dt;
       if (t.position.z > 12) t.position.z -= TREE_N * TREE_GAP;
       t.position.x = t.userData.side * t.userData.off;
     }
@@ -333,17 +413,44 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
       c.position.z = c.userData.z;
       c.userData.spot.intensity = 80 * night;
     }
+    for (const t of laneTrees) {
+      t.position.z += speed * dt;
+      if (t.position.z > 12) t.position.z -= LANE_N * LANE_GAP;
+      t.position.x = t.userData.side * t.userData.off;
+    }
 
-    // Kamera: Beifahrersitz, Blick nach vorn oder zur Seite
-    cam.position.set(0.45, 1.15 + Math.sin(elapsed * 9) * 0.004, 0.1);
-    cam.rotation.set(pitch, yaw, 0, 'YXZ');
+    // Das Reh: steht auf der Straße, kommt mit der Fahrt näher, dann der Aufprall
+    if (!fired.deer && elapsed >= DEER_AT) {
+      fired.deer = true;
+      deer.visible = true;
+      narr('Ein Reh steht mitten auf der Straße, im Licht der Scheinwerfer.');
+    }
+    if (deer.visible) {
+      deer.position.z += speed * dt;
+      if (!fired.hit && deer.position.z >= -1.8) {
+        fired.hit = true;
+        hitAt = elapsed;
+        fadeAt = elapsed + 4;
+        narr('Ein dumpfer Schlag. Das Auto schlingert. Lukas sieht nicht zurück, er starrt nach vorn.');
+      }
+      if (hitAt !== null) {
+        deer.rotation.z = -1.4 * Math.min(1, (elapsed - hitAt) / 0.4); // fällt zur Seite
+        speed = Math.max(0, speed - 9 * dt);                          // Bremsen, bis das Auto steht
+      }
+      if (deer.position.z > 8) deer.visible = false;
+    }
 
-    // Ende: Fade-to-Black, Titel, dann die Waldszene
-    if (!fired.fade && elapsed >= FADE_AT) {
+    // Kamera: Beifahrersitz, Blick nach vorn oder zur Seite; nach dem Aufprall wackelt sie kurz
+    const shake = hitAt !== null && elapsed - hitAt < 0.6 ? (0.6 - (elapsed - hitAt)) * 0.03 : 0;
+    cam.position.set(0.45 + (Math.random() - 0.5) * shake, 1.15 + Math.sin(elapsed * 9) * 0.004, 0.1);
+    cam.rotation.set(pitch, yaw, roll, 'YXZ');
+
+    // Ende: Fade-to-Black, Titel, dann die Waldszene (nach dem Aufprall)
+    if (!fired.fade && elapsed >= fadeAt) {
       fired.fade = true;
       fade.classList.add('on');
     }
-    if (!fired.title && elapsed >= FADE_AT + 2.5) {
+    if (!fired.title && elapsed >= fadeAt + 2.5) {
       fired.title = true;
       cineK.textContent = 'Kapitel 1';
       cineT.textContent = 'Schwarzhalder Straße';
@@ -351,7 +458,7 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
       title.classList.add('show');
       sub.textContent = '';
     }
-    if (elapsed >= FADE_AT + 8) {
+    if (elapsed >= fadeAt + 8) {
       end();
       return;
     }
