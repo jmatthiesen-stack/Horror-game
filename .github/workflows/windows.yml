@@ -36,6 +36,8 @@ jobs:
             echo "Release v$VERSION gibt es schon, es wird nur gebaut."
             npx electron-builder --win nsis --x64
           else
+            # GitHub braucht den Tag schon vor dem veröffentlichten Release
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$GITHUB_SHA" >/dev/null 2>&1 || true
             npx electron-builder --win nsis --x64 --publish always
           fi
 
