@@ -352,6 +352,13 @@ export function buildWorld(root, chapter, models = null) {
   block(11.7, 0, -26.4, 0.1, 2.1, 0.9, 0x5a3f2a);                   // rechte Seite
   block(11.0, 2.0, -26.4, 1.4, 0.1, 0.9, 0x5a3f2a, false);          // Dach
   const cupDoorBlock = block(11.0, 0, -25.9, 1.4, 2.1, 0.1, 0x6b4a2e);
+  // Die Schranktür ist durchsichtig (Glas mit Holzrahmen): man sieht von innen hinaus.
+  // Sie bleibt ein Hindernis, der Schrank versteckt trotzdem nur, wenn die Tür zu ist.
+  cupDoorBlock.mesh.material = new THREE.MeshStandardMaterial({
+    color: 0x8fa3ad, roughness: 0.15, metalness: 0.1,
+    transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide,
+  });
+  cupDoorBlock.mesh.renderOrder = 2;
   const cupDoor = makeDoor(cupDoorBlock.mesh, cupDoorBlock.collider);
   block(12.6, 0, -24.6, 1.4, 0.5, 2.0, 0x33281e);                   // Bett
   block(10.55, 0, -23.5, 0.6, 1.0, 1.0, 0x4a3524);                  // Kommode

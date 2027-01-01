@@ -1,0 +1,33 @@
+name: Spiel-Agent (Playtest)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  playtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Abhängigkeiten und Chromium installieren
+        run: |
+          npm install
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Alle Kapitel durchspielen
+        run: node scripts/playtest.mjs || true
+
+      - name: Bericht als Download ablegen
+        uses: actions/upload-artifact@v4
+        with:
+          name: playtest-report
+          path: playtest-report.md
