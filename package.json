@@ -1,7 +1,7 @@
 {
   "name": "nachtwald",
   "productName": "The Curse of Blackwood Forest",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
@@ -39,6 +39,15 @@
       {
         "from": "build/icon.png",
         "to": "icon.png"
+      },
+      {
+        "from": "node_modules/three",
+        "to": "three",
+        "filter": [
+          "build/**/*",
+          "examples/jsm/**/*",
+          "package.json"
+        ]
       }
     ],
     "win": {

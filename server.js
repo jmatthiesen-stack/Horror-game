@@ -7,7 +7,7 @@ import { WebSocketServer } from 'ws';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const THREE_DIR = path.join(ROOT, 'node_modules', 'three');
+const THREE_DIR = process.env.THREE_DIR || path.join(ROOT, 'node_modules', 'three');
 const PORT = Number(process.env.PORT) || 8080;
 const MAX_PLAYERS = 4;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // ohne I, O, 0, 1 (leicht zu verwechseln)

@@ -5,6 +5,8 @@ const { pathToFileURL } = require('node:url');
 
 const PORT = 8787;
 process.env.PORT = String(PORT);
+// Im Paket liegt Three.js (mit Beispiel-Modulen) als Zusatzressource neben dem Archiv
+if (require('electron').app.isPackaged) process.env.THREE_DIR = path.join(process.resourcesPath, 'three');
 
 let win = null;
 
