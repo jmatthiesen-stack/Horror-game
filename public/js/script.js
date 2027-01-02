@@ -4,7 +4,6 @@
 export const SCRIPTS = {
   // Kapitel 2 · Ankunft: Ziel und Laptop
   2: [
-    { at: 20, msg: 'Mama: Seid ihr gut angekommen? Gertrud hat mir geschrieben, das Haus ist schon geheizt. Ruf mal an, wenn ihr Empfang habt. Hab dich lieb 💛', reply: ['Fast da, ruf später an', 'Kein Netz, melde mich morgen'] },
     { at: 40, say: 'Im Bus liegt der Schlüssel. Mit ihm öffnest du später die Tür der Hütte.' },
     { at: 90, say: 'In der Hütte liegt ein Laptop auf der Liege. Vielleicht findest du darauf etwas über den Wald.' },
   ],

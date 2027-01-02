@@ -296,6 +296,9 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
   };
   const onKey = (e) => { keys.add(e.code); if (e.code === 'KeyQ' && !e.repeat) togglePhone(); };
   const onKeyUp = (e) => keys.delete(e.code);
+  // Handy zeigt eine Nachricht (Szene 3), ohne Netz nur den Absender
+  const showPhone = (text) => { phoneOpen = true; phone.classList.remove('hidden'); phoneClock.textContent = clockText(); phoneNote.textContent = text; };
+  const hidePhone = () => { phoneOpen = false; phone.classList.add('hidden'); };
   document.addEventListener('keydown', onKey);
   document.addEventListener('keyup', onKeyUp);
 
@@ -448,6 +451,20 @@ export function startDrive({ renderer, canvas, onEnd, onRadio, onBottle }) {
     await talk('Lukas', 'Du hast es fertiggemacht. Du hast es mit dem Stein…');
     await talk('Jonas', 'Wovon redest du?');
     await talk('Lukas', 'Vergiss es. Vergiss es einfach. Wir fahren zum Haus.');
+    // Szene 3: im Auto kommt der Empfang kurz zurück, zwei Nachrichten
+    await narr('Das Handy vibriert zweimal. Kurz hat es wieder Empfang.');
+    showPhone('Mama: Seid ihr gut angekommen? Gertrud hat mir geschrieben, das Haus ist schon geheizt. Ruf mal an, wenn ihr Empfang habt. Hab dich lieb 💛');
+    await wait(9);
+    showPhone('Unbekannt: Ihr habt was mitgenommen, das nicht euch gehört.');
+    await wait(5);
+    showPhone('Unbekannt');                       // der Text ist weg, nur die Nummer bleibt
+    await talk('Lukas', 'Wer schreibt dir?');
+    await talk('Jonas', 'Irgendeine Nummer. Spam, glaub ich.');
+    await talk('Lukas', 'Zeig mal.');
+    await talk('Jonas', 'Es ist weg.');
+    await talk('Lukas', 'Gut. Gut, dann vergiss es.');
+    hidePhone();
+    await narr('Lukas fährt in den Waldweg. Die Straße wird Schotter, das Auto schaukelt.');
     await narr('Haus Kiefernhain – 9 km');
     await finale('Schwarzhalder Straße');
   }
