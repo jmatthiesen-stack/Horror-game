@@ -14,7 +14,7 @@ import { Rain } from './rain.js';
 let rain = null;
 import { SCRIPTS } from './script.js';
 
-const APP_VERSION = '0.3.4';
+const APP_VERSION = '0.3.5';
 // Neueste Veröffentlichung auf GitHub. Bei einem privaten Repo liefert das nichts (kein Fehler für den Spieler).
 const UPDATE_API = 'https://api.github.com/repos/jmatthiesen-stack/horror-game/releases/latest';
 import { Player } from './player.js';
@@ -84,7 +84,7 @@ const QUALITY = {
   mittel: { pixel: 1.25, blur: true, models: true, fog: [8, 42] },
   kartoffel: { pixel: 0.5, blur: false, models: false, fog: [5, 26] },
 };
-const DEFAULT_SETTINGS = { sens: 1, subs: true, blur: true, bright: 1, quality: 'hoch', server: '', master: 0.8, music: 0.7, effects: 0.8, invert: false, subSize: 'normal', colorblind: false, micSens: 1 };
+const DEFAULT_SETTINGS = { sens: 1, subs: true, blur: true, bright: 1, quality: 'hoch', server: '', master: 0.8, music: 0.7, effects: 0.8, invert: false, subSize: 'normal', colorblind: false, micSens: 1, streamer: false };
 const qual = () => QUALITY[settings.quality] || QUALITY.hoch;
 
 function loadSettings() {
@@ -309,6 +309,11 @@ function initUI() {
       saveSettings();
     };
   }
+  $('streamer').onchange = () => {
+    settings.streamer = $('streamer').checked;
+    audioLevels(settings);
+    saveSettings();
+  };
   $('cb').onchange = () => {
     settings.colorblind = $('cb').checked;
     applyDisplay();
@@ -591,6 +596,7 @@ function openSettings() {
   $('invert').value = settings.invert ? '1' : '0';
   $('subSize').value = settings.subSize;
   $('cb').checked = !!settings.colorblind;
+  $('streamer').checked = !!settings.streamer;
   $('micSens').value = settings.micSens;
   $('micSensVal').textContent = Math.round(settings.micSens * 100) + ' %';
   $('tab-steuerung').classList.add('hidden');
